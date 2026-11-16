@@ -1,7 +1,9 @@
 // ============================================================================
-// SECCIÓN 1: CABECERAS DEL SISTEMA Y MÓDULOS DE QT6
+// ARCHIVO: src/app/main.cpp
+// RESPONSABILIDAD: Punto de entrada, ensamblaje MVVM (Dependency Injection)
+// e inicialización de la ventana principal.
 // ============================================================================
-#include <QApplication>          // Requerido para usar el Explorador de Archivos nativo (KDE Dolphin / Win32)
+#include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -9,16 +11,16 @@
 #include <QWindow>
 #include <oclero/qlementine/icons/QlementineIcons.hpp>
 
-// ============================================================================
-// SECCIÓN 2: CONTROLADORES DE INTERFAZ Y PROVEEDORES DE ICONOS
-// ============================================================================
-#include "controllers/AppController.h"
-#include "controllers/ThemeManager.h"
-#include "controllers/IconImageProvider.h"
+// --- SECCIÓN 1: NÚCLEO Y VIEWMODELS DE PRESENTACIÓN ---
+#include "agent/AgentEngine.h"
+#include "viewmodels/EngineViewModel.h"
+#include "viewmodels/ChatViewModel.h"
+#include "viewmodels/McpViewModel.h"
+#include "viewmodels/TelemetryViewModel.h"
+#include "viewmodels/ThemeManager.h"
+#include "viewmodels/IconImageProvider.h"
+#include "viewmodels/BackendFacade.h"
 
-// ============================================================================
-// SECCIÓN 3: CABECERAS NATIVAS DE WINDOWS (DWM DARK TITLEBAR)
-// ============================================================================
 #ifdef _WIN32
 #include <windows.h>
 #include <dwmapi.h>
@@ -27,42 +29,46 @@
 #endif
 #endif
 
-// ============================================================================
-// SECCIÓN 4: PUNTO DE ENTRADA PRINCIPAL DE LA APLICACIÓN (MAIN)
-// ============================================================================
 int main(int argc, char *argv[])
 {
-    // --- 4.1: Configuración del Estilo Visual Unificado ---
-    // Fuerza el estilo "Basic" de QtQuickControls2 para que todos los colores QML
-    // respondan al ThemeManager tanto en Linux como en Windows.
+    // --- SECCIÓN 2: ESTILO VISUAL UNIFICADO Y APLICACIÓN NATIVA ---
     QQuickStyle::setStyle("Basic");
-
-    // --- 4.2: Inicialización de Iconografía Vectorial (Qlementine) ---
     oclero::qlementine::icons::initializeIconTheme();
 
-    // --- 4.3: Instancia de Aplicación con Soporte de Diálogos Nativos ---
     QApplication app(argc, argv);
     app.setWindowIcon(QIcon(":/assets/logo.png"));
 
-    // --- 4.4: Instanciación de Controladores Backend y Temas ---
-    AppController appController;
-    ThemeManager themeManager;
+    // --- SECCIÓN 3: INSTANCIACIÓN DEL CORE Y VIEWMODELS (PATRÓN MVVM) ---
+    AgentEngine agentEngine;
 
-    // --- 4.5: Configuración del Motor QML e Inyección de Contexto ---
+    EngineViewModel    engineVM(&agentEngine);
+    ChatViewModel      chatVM(&agentEngine, &engineVM);
+    McpViewModel       mcpVM(&agentEngine);
+    TelemetryViewModel telemetryVM;
+    ThemeManager       themeManager;
+    BackendFacade      backendFacade(&engineVM, &chatVM, &mcpVM, &telemetryVM);
+
+    QObject::connect(&mcpVM, &McpViewModel::mcpError,
+                        &chatVM, &ChatViewModel::appendSystemMessage);
+
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconImageProvider());
 
-    engine.rootContext()->setContextProperty("backend", &appController);
-    engine.rootContext()->setContextProperty("theme", &themeManager);
+    QQmlContext *ctx = engine.rootContext();
+    ctx->setContextProperty("backend",     &backendFacade);
+    ctx->setContextProperty("engineVM",    &engineVM);
+    ctx->setContextProperty("chatVM",      &chatVM);
+    ctx->setContextProperty("mcpVM",       &mcpVM);
+    ctx->setContextProperty("telemetryVM", &telemetryVM);
+    ctx->setContextProperty("theme",       &themeManager);
 
-    // --- 4.6: Carga del Módulo Principal de Interfaz (FronterMind.UI) ---
+    // --- SECCIÓN 5: CARGA DE LA INTERFAZ PRINCIPAL ---
     engine.addImportPath(":/qt/qml/");
     engine.loadFromModule("FronterMind.UI", "Main");
 
     if (engine.rootObjects().isEmpty())
         return -1;
 
-    // --- 4.7: Activación de Barra de Título Oscura Nativa en Windows 10/11 ---
 #ifdef _WIN32
     if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().first())) {
         HWND hwnd = reinterpret_cast<HWND>(window->winId());
@@ -71,6 +77,5 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    // --- 4.8: Bucle de Eventos Principal ---
     return app.exec();
 }

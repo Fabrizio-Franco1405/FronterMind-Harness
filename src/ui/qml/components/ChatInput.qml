@@ -1,3 +1,7 @@
+// ============================================================================
+// ARCHIVO: src/ui/qml/components/ChatInput.qml
+// VIEWMODEL ASOCIADO: chatVM (ChatViewModel)
+// ============================================================================
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -8,9 +12,8 @@ Rectangle {
     id: root
     Layout.fillWidth: true
     implicitHeight: mainCol.implicitHeight + 24
-    color: theme.bgBase   // <-- Antes tenía un color oscuro fijo que hacía parecer que estaba en otro contenedor
+    color: theme.bgBase
 
-    // Línea divisoria superior sutil
     Rectangle {
         width: parent.width
         height: 1
@@ -26,9 +29,9 @@ Rectangle {
         anchors.rightMargin: 24
         spacing: 8
 
-        // Chip de archivo adjunto (si existe)
+        // Chip de archivo adjunto
         Rectangle {
-            visible: backend.attachedFileName !== ""
+            visible: chatVM.attachedFileName !== ""
             Layout.preferredHeight: 28
             Layout.preferredWidth: attachRow.implicitWidth + 20
             color: theme.bgSidebar
@@ -42,7 +45,7 @@ Rectangle {
                 spacing: 8
                 Icon { iconName: "file"; iconColor: theme.accentColor; iconSize: 13 }
                 Text {
-                    text: backend.attachedFileName
+                    text: chatVM.attachedFileName
                     color: theme.textPrimary
                     font.family: theme.monoFontFamily
                     font.pixelSize: 12
@@ -50,13 +53,13 @@ Rectangle {
                 MouseArea {
                     width: 16; height: 16
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.clearAttachment()
+                    onClicked: chatVM.clearAttachment()
                     Icon { anchors.centerIn: parent; iconName: "close"; iconColor: "#f38ba8"; iconSize: 11 }
                 }
             }
         }
 
-        // Caja redondeada del Input
+        // Caja de texto principal
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.min(Math.max(50, inputScroll.contentHeight + 20), 160)
@@ -72,7 +75,6 @@ Rectangle {
                 anchors.rightMargin: 10
                 spacing: 10
 
-                // Botón Adjuntar Archivo
                 Rectangle {
                     Layout.preferredWidth: 34
                     Layout.preferredHeight: 34
@@ -95,7 +97,6 @@ Rectangle {
                     }
                 }
 
-                // Área de texto desplazable
                 ScrollView {
                     id: inputScroll
                     Layout.fillWidth: true
@@ -125,18 +126,28 @@ Rectangle {
                     }
                 }
 
-                // Botón Enviar
+                // Botón Enviar / Stop Generation
                 Rectangle {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     radius: 8
-                    readonly property bool canSend: (messageInput.text.trim().length > 0 || backend.attachedFileName !== "") && !backend.isGenerating
-                    color: canSend ? theme.accentColor : theme.bgSurface
+                    readonly property bool canSend: (messageInput.text.trim().length > 0 || chatVM.attachedFileName !== "") && !chatVM.isGenerating
+                    color: chatVM.isGenerating
+                           ? "#f38ba8"
+                           : (canSend ? theme.accentColor : theme.bgSurface)
                     border.color: theme.borderColor
-                    border.width: canSend ? 0 : 1
+                    border.width: (canSend || chatVM.isGenerating) ? 0 : 1
                     Behavior on color { ColorAnimation { duration: 120 } }
 
+                    Rectangle {
+                        visible: chatVM.isGenerating
+                        anchors.centerIn: parent
+                        width: 11; height: 11; radius: 2
+                        color: "#11111b"
+                    }
+
                     Icon {
+                        visible: !chatVM.isGenerating
                         anchors.centerIn: parent
                         iconName: "send"
                         iconColor: parent.canSend ? "#11111b" : theme.textSecondary
@@ -145,8 +156,14 @@ Rectangle {
 
                     MouseArea {
                         anchors.fill: parent
-                        cursorShape: parent.canSend ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: if (parent.canSend) root.submit()
+                        cursorShape: (parent.canSend || chatVM.isGenerating) ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (chatVM.isGenerating) {
+                                chatVM.stopGeneration()
+                            } else if (parent.canSend) {
+                                root.submit()
+                            }
+                        }
                     }
                 }
             }
@@ -154,16 +171,16 @@ Rectangle {
     }
 
     function submit() {
-        if (backend.isGenerating) return
+        if (chatVM.isGenerating) return
         const txt = messageInput.text
-        if (txt.trim() === "" && backend.attachedFileName === "") return
+        if (txt.trim() === "" && chatVM.attachedFileName === "") return
         messageInput.text = ""
-        backend.sendMessage(txt)
+        chatVM.sendMessage(txt)
     }
 
     FileDialog {
         id: attachDialog
         title: "Adjuntar archivo al contexto"
-        onAccepted: backend.attachFile(selectedFile.toString())
+        onAccepted: chatVM.attachFile(selectedFile.toString())
     }
 }

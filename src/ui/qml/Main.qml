@@ -1,20 +1,31 @@
+// ============================================================================
+// ARCHIVO: src/ui/qml/Main.qml
+// RESPONSABILIDAD: Ventana raíz con restricción de dimensiones mínimas,
+// estructura maestra (Sidebar + StackLayout de Vistas + StatusBar).
+// ============================================================================
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "components"
 import "views"
 
-ApplicationWindow {
-    width: 1100
-    height: 750
+Window {
+    id: mainWindow
     visible: true
     title: "FronterMind - Harness"
     color: theme.bgBase
+
+    // --- SECCIÓN 1: DIMENSIONES INICIALES Y TOPE MÍNIMO ESTRICTO ---
+    width: 1280
+    height: 820
+    minimumWidth: 1080
+    minimumHeight: 680
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
+        // --- SECCIÓN 2: CUERPO CENTRAL (SIDEBAR + ÁREA DE VISTAS) ---
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -22,21 +33,12 @@ ApplicationWindow {
 
             Sidebar {
                 id: sidebar
-                Layout.fillHeight: true
-                currentIndex: stackLayout.currentIndex
-                onViewRequested: function(viewName) {
-                    if (viewName === "chat") stackLayout.currentIndex = 0;
-                    else if (viewName === "settings") stackLayout.currentIndex = 1;
-                    else if (viewName === "tools") stackLayout.currentIndex = 2;
-                    else if (viewName === "appearance") stackLayout.currentIndex = 3;
-                }
             }
 
             StackLayout {
-                id: stackLayout
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: 0
+                currentIndex: sidebar.currentIndex
 
                 ChatView {}
                 SettingsView {}
@@ -45,6 +47,7 @@ ApplicationWindow {
             }
         }
 
+        // --- SECCIÓN 3: BARRA DE TELEMETRÍA INFERIOR ---
         StatusBar {
             Layout.fillWidth: true
         }

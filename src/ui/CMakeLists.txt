@@ -1,14 +1,28 @@
+# ============================================================================
+# ARCHIVO: src/ui/CMakeLists.txt
+# MÓDULO: Capa de Presentación MVVM (ViewModels C++ + Vistas QML)
+# ============================================================================
 qt_add_library(FrontUI STATIC)
 
+# --- SECCIÓN 1: FUENTES DE LOS VIEWMODELS (1 POR MÓDULO/VISTA) ---
 target_sources(FrontUI PRIVATE
-    controllers/AppController.cpp
-    controllers/AppController.h
-    controllers/IconImageProvider.cpp
-    controllers/IconImageProvider.h
-    controllers/ThemeManager.cpp
-    controllers/ThemeManager.h
+    viewmodels/BackendFacade.h
+    viewmodels/ChatUiHelper.h
+    viewmodels/ChatViewModel.cpp
+    viewmodels/ChatViewModel.h
+    viewmodels/EngineViewModel.cpp
+    viewmodels/EngineViewModel.h
+    viewmodels/McpViewModel.cpp
+    viewmodels/McpViewModel.h
+    viewmodels/TelemetryViewModel.cpp
+    viewmodels/TelemetryViewModel.h
+    viewmodels/ThemeManager.cpp
+    viewmodels/ThemeManager.h
+    viewmodels/IconImageProvider.cpp
+    viewmodels/IconImageProvider.h
 )
 
+# --- SECCIÓN 2: MÓDULO QML (VISTAS Y COMPONENTES) ---
 qt_add_qml_module(FrontUI
     URI FronterMind.UI
     VERSION 1.0
@@ -26,11 +40,13 @@ qt_add_qml_module(FrontUI
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/FronterMind/UI"
 )
 
+# --- SECCIÓN 3: DIRECTORIOS DE INCLUSIÓN ---
 target_include_directories(FrontUI PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/controllers"
+    "${CMAKE_CURRENT_SOURCE_DIR}/viewmodels"
 )
 
+# --- SECCIÓN 4: ENLACE DE LIBRERÍAS ---
 target_link_libraries(FrontUI
     PUBLIC
         Qt6::Quick
