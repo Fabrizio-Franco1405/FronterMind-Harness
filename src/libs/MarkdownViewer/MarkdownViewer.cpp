@@ -199,6 +199,164 @@ static QString unwrapOuterMarkdownFence(QString raw) {
 }
 
 // ============================================================================
+// SECCIÓN 6.2: CONVERSOR LIMPIO DE LATEX (ESTILO TRANSPARENTE + LLAVES ANIDADAS)
+// ============================================================================
+static QString extractBalancedBraces(const QString &str, int openPos, int &endPosOut) {
+    if (openPos >= str.length() || str[openPos] != '{') return QString();
+    int depth = 0;
+    for (int i = openPos; i < str.length(); ++i) {
+        if (str[i] == '{') depth++;
+        else if (str[i] == '}') {
+            depth--;
+            if (depth == 0) {
+                endPosOut = i;
+                return str.mid(openPos + 1, i - openPos - 1);
+            }
+        }
+    }
+    return QString();
+}
+
+static QString formatLatexExpression(QString expr, bool isDisplayBlock) {
+    expr = expr.trimmed();
+
+    // 1. Escapar caracteres HTML (<, >) PRIMERO para que "|x| < 1" jamás rompa etiquetas
+    expr.replace('&', QStringLiteral("&amp;"));
+    expr.replace('<', QStringLiteral("&lt;"));
+    expr.replace('>', QStringLiteral("&gt;"));
+
+    // 2. Fracciones con soporte de llaves anidadas: \frac{(-1)^{n+1}}{n}
+    static const QRegularExpression fracCmdRegex(R"(\\(?:d|t)?frac\s*\{)");
+    QRegularExpressionMatch m;
+    while ((m = fracCmdRegex.match(expr)).hasMatch()) {
+        const int cmdStart = m.capturedStart();
+        const int numOpen  = m.capturedEnd() - 1;
+        int numClose = -1;
+        const QString num = extractBalancedBraces(expr, numOpen, numClose);
+        if (numClose == -1) break;
+
+        int denOpen = numClose + 1;
+        while (denOpen < expr.length() && expr[denOpen].isSpace()) denOpen++;
+        int denClose = -1;
+        const QString den = extractBalancedBraces(expr, denOpen, denClose);
+        if (denClose == -1) break;
+
+        const QString replacement = QStringLiteral("<sup>%1</sup>&frasl;<sub>%2</sub>").arg(num, den);
+        expr.replace(cmdStart, denClose - cmdStart + 1, replacement);
+    }
+
+    // 3. Raíces cuadradas con llaves anidadas: \sqrt{x^2 + 1}
+    static const QRegularExpression sqrtCmdRegex(R"(\\sqrt\s*\{)");
+    while ((m = sqrtCmdRegex.match(expr)).hasMatch()) {
+        const int cmdStart = m.capturedStart();
+        const int argOpen  = m.capturedEnd() - 1;
+        int argClose = -1;
+        const QString inner = extractBalancedBraces(expr, argOpen, argClose);
+        if (argClose == -1) break;
+        expr.replace(cmdStart, argClose - cmdStart + 1, QStringLiteral("&radic;(%1)").arg(inner));
+    }
+
+    // 4. Superíndices y subíndices (primero bloques {...}, luego caracteres sueltos)
+    static const QRegularExpression supBraceRegex(R"(\^\{([^{}]+)\})");
+    static const QRegularExpression subBraceRegex(R"(_\{([^{}]+)\})");
+    while (supBraceRegex.match(expr).hasMatch()) expr.replace(supBraceRegex, QStringLiteral("<sup>\\1</sup>"));
+    while (subBraceRegex.match(expr).hasMatch()) expr.replace(subBraceRegex, QStringLiteral("<sub>\\1</sub>"));
+
+    static const QRegularExpression supSingleRegex(R"(\^([A-Za-z0-9\\]+))");
+    static const QRegularExpression subSingleRegex(R"(_([A-Za-z0-9\\]+))");
+    expr.replace(supSingleRegex, QStringLiteral("<sup>\\1</sup>"));
+    expr.replace(subSingleRegex, QStringLiteral("<sub>\\1</sub>"));
+
+    // 5. Funciones matemáticas estándar (\ln, \log, \sin, \cos, \tan, \lim, etc.)
+    static const QRegularExpression mathFuncRegex(
+        R"(\\(ln|log|exp|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|lim|max|min|sup|inf|det|gcd|deg|arg|Pr)\b)"
+    );
+    expr.replace(mathFuncRegex, QStringLiteral("\\1"));
+
+    // 6. Operadores y símbolos matemáticos estándar
+    static const QList<QPair<QString, QString>> symbols = {
+        {"\\times", "&times;"}, {"\\cdot", "&middot;"}, {"\\div", "&divide;"},
+        {"\\pm", "&plusmn;"}, {"\\mp", "&#8723;"}, {"\\neq", "&ne;"}, {"\\ne", "&ne;"},
+        {"\\leq", "&le;"}, {"\\le", "&le;"}, {"\\geq", "&ge;"}, {"\\ge", "&ge;"},
+        {"\\approx", "&approx;"}, {"\\equiv", "&equiv;"}, {"\\infty", "&infin;"},
+        {"\\rightarrow", "&rarr;"}, {"\\to", "&rarr;"}, {"\\Rightarrow", "&rArr;"},
+        {"\\leftarrow", "&larr;"}, {"\\leftrightarrow", "&harr;"},
+        {"\\sum", "&sum;"}, {"\\prod", "&prod;"}, {"\\int", "&int;"},
+        {"\\partial", "&part;"}, {"\\nabla", "&nabla;"}, {"\\forall", "&forall;"},
+        {"\\exists", "&exist;"}, {"\\in", "&isin;"}, {"\\notin", "&notin;"},
+        {"\\subset", "&sub;"}, {"\\cup", "&cup;"}, {"\\cap", "&cap;"},
+        {"\\alpha", "&alpha;"}, {"\\beta", "&beta;"}, {"\\gamma", "&gamma;"},
+        {"\\delta", "&delta;"}, {"\\Delta", "&Delta;"}, {"\\theta", "&theta;"},
+        {"\\lambda", "&lambda;"}, {"\\mu", "&mu;"}, {"\\pi", "&pi;"},
+        {"\\sigma", "&sigma;"}, {"\\Sigma", "&Sigma;"}, {"\\omega", "&omega;"},
+        {"\\Omega", "&Omega;"}, {"\\phi", "&phi;"}, {"\\epsilon", "&epsilon;"},
+        {"\\left", ""}, {"\\right", ""}, {"\\,", " "}, {"\\;", " "}, {"\\quad", "  "}
+    };
+    for (const auto &pair : symbols) {
+        expr.replace(pair.first, pair.second);
+    }
+
+    // 7. Limpiar \text{...}, \mathrm{...}, \mathbf{...}
+    static const QRegularExpression textCmdRegex(R"(\\(?:text|mathrm|mathbf|operatorname)\{([^{}]+)\})");
+    expr.replace(textCmdRegex, QStringLiteral("\\1"));
+
+    // 8. Renderizado limpio sin barras oscuras ni cambios de color (mismo estilo del chat)
+    if (isDisplayBlock) {
+        return QStringLiteral(
+            "<p align=\"center\" style=\"margin:12px 0; font-family:'Cambria Math','DejaVu Serif',serif; font-size:15px;\">%1</p>"
+        ).arg(expr);
+    }
+
+    return QStringLiteral(
+        "<span style=\"font-family:'Cambria Math','DejaVu Serif',serif;\">%1</span>"
+    ).arg(expr);
+}
+
+static QString renderLatexMathInMarkdown(QString md) {
+    // 1. Bloques de ecuación: $$ ... $$ y \[ ... \]
+    static const QRegularExpression blockDollarRegex(R"(\$\$([\s\S]+?)\$\$)");
+    static const QRegularExpression blockBracketRegex(R"(\\\[([\s\S]+?)\\\])");
+
+    auto replaceBlocks = [](QString &text, const QRegularExpression &rx) {
+        QString out;
+        int last = 0;
+        auto it = rx.globalMatch(text);
+        while (it.hasNext()) {
+            auto m = it.next();
+            out += text.mid(last, m.capturedStart() - last);
+            out += "\n\n" + formatLatexExpression(m.captured(1), true) + "\n\n";
+            last = m.capturedEnd();
+        }
+        out += text.mid(last);
+        text = out;
+    };
+    replaceBlocks(md, blockDollarRegex);
+    replaceBlocks(md, blockBracketRegex);
+
+    // 2. Ecuaciones inline: \( ... \) y $ ... $
+    static const QRegularExpression inlineParenRegex(R"(\\\((.+?)\\\))");
+    static const QRegularExpression inlineDollarRegex(R"((?<!\\)\$([^\$\n]+?)\$)");
+
+    auto replaceInline = [](QString &text, const QRegularExpression &rx) {
+        QString out;
+        int last = 0;
+        auto it = rx.globalMatch(text);
+        while (it.hasNext()) {
+            auto m = it.next();
+            out += text.mid(last, m.capturedStart() - last);
+            out += formatLatexExpression(m.captured(1), false);
+            last = m.capturedEnd();
+        }
+        out += text.mid(last);
+        text = out;
+    };
+    replaceInline(md, inlineParenRegex);
+    replaceInline(md, inlineDollarRegex);
+
+    return md;
+}
+
+// ============================================================================
 // SECCIÓN 7: PARSEO DEL AST DE MARKDOWN Y GENERACIÓN DE BLOQUES PARA QML
 // ============================================================================
 void MarkdownParser::setMarkdown(const QString &md) {
@@ -210,9 +368,10 @@ void MarkdownParser::setMarkdown(const QString &md) {
 
     // --- 7.1: Limpiar etiquetas <think> y cercas ```markdown envolventes ---
     QString cleanedMd = unwrapOuterMarkdownFence(md);
+    cleanedMd = renderLatexMathInMarkdown(cleanedMd);
 
     // --- 7.2: Inicializar parser cmark-gfm con extensiones ---
-    cmark_parser *parser = cmark_parser_new(CMARK_OPT_DEFAULT);
+    cmark_parser *parser = cmark_parser_new(CMARK_OPT_UNSAFE);
     cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("table"));
     cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("strikethrough"));
     cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("autolink"));
@@ -321,12 +480,13 @@ void MarkdownParser::setMarkdown(const QString &md) {
             const char *lang = cmark_node_get_fence_info(child);
             QString langStr = lang ? QString::fromUtf8(lang).trimmed().split(' ').first() : QString();
 
-            // Si un nodo de código es de tipo "markdown" o "md", renderizar su interior como Markdown real
+            // Si un nodo de código es de tipo "markdown" o "md", renderizar su interior como Markdown real + LaTeX
             if (langStr.compare("markdown", Qt::CaseInsensitive) == 0 ||
                 langStr.compare("md", Qt::CaseInsensitive) == 0) {
-                QByteArray innerUtf8 = codeText.toUtf8();
-                cmark_node *innerDoc = cmark_parse_document(innerUtf8.constData(), innerUtf8.length(), CMARK_OPT_DEFAULT);
-                char *innerHtml = cmark_render_html(innerDoc, CMARK_OPT_DEFAULT, extensions);
+                const QString mathProcessed = renderLatexMathInMarkdown(codeText);
+                const QByteArray innerUtf8 = mathProcessed.toUtf8();
+                cmark_node *innerDoc = cmark_parse_document(innerUtf8.constData(), innerUtf8.length(), CMARK_OPT_UNSAFE);
+                char *innerHtml = cmark_render_html(innerDoc, CMARK_OPT_UNSAFE, extensions);
                 if (innerHtml) {
                     currentHtml += QString::fromUtf8(innerHtml);
                     free(innerHtml);
@@ -346,7 +506,7 @@ void MarkdownParser::setMarkdown(const QString &md) {
                 m_blocks.append(codeBlock);
             }
         } else {
-            char *html_cstr = cmark_render_html(child, CMARK_OPT_DEFAULT, extensions);
+            char *html_cstr = cmark_render_html(child, CMARK_OPT_UNSAFE, extensions);
             if (html_cstr) {
                 currentHtml += QString::fromUtf8(html_cstr);
                 free(html_cstr);

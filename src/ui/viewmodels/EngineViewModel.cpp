@@ -5,64 +5,79 @@
 #include "ChatUiHelper.h"
 
 #include <QSettings>
-#include <QJsonDocument>
-#include <QJsonArray>
-#include <QJsonObject>
-#include <QTimer>
+#include <QFileInfo>
+#include <QNetworkRequest>
+#include <QNetworkReply>
+#include <QRegularExpression>
+#include <QUrl>
 
 EngineViewModel::EngineViewModel(AgentEngine *agentEngine, QObject *parent)
     : QObject(parent)
     , m_agentEngine(agentEngine)
     , m_engineManager(new EngineManager(this))
+    , m_healthNet(new QNetworkAccessManager(this))
+    , m_healthTimer(new QTimer(this))
 {
+    m_healthTimer->setInterval(400);
+    connect(m_healthTimer, &QTimer::timeout, this, &EngineViewModel::checkServerHealth);
+
+    connect(m_engineManager, &EngineManager::runningChanged, this, [this]() {
+        if (!m_engineManager->isRunning()) {
+            // Si había un cambio de modelo en caliente pendiente, arrancarlo ahora que el puerto quedó libre
+            if (!m_pendingModelPath.isEmpty()) {
+                const QString nextPath = m_pendingModelPath;
+                m_pendingModelPath.clear();
+                m_engineManager->startServer(m_enginePath, nextPath, m_gpuLayers, m_maxContext);
+                startHealthPolling();
+            } else {
+                stopHealthPolling();
+            }
+        }
+    });
+
     loadSettings();
+    syncServerUrl();
     m_agentEngine->setMaxContextTokens(m_maxContext);
     m_agentEngine->setTemperature(m_temperature);
     m_agentEngine->setTopP(m_topP);
-    syncServerUrl();
 }
 
-void EngineViewModel::syncServerUrl() {
-    if (m_currentEngine.compare("Ollama", Qt::CaseInsensitive) == 0) {
-        m_agentEngine->setServerUrl(m_enginePath.startsWith("http") ? m_enginePath : "http://127.0.0.1:11434/v1/chat/completions");
-    } else if (m_currentEngine.compare("LM Studio", Qt::CaseInsensitive) == 0) {
-        m_agentEngine->setServerUrl(m_enginePath.startsWith("http") ? m_enginePath : "http://127.0.0.1:1234/v1/chat/completions");
-    } else {
-        m_agentEngine->setServerUrl(m_enginePath.startsWith("http") ? m_enginePath : "http://127.0.0.1:8080/v1/chat/completions");
-    }
+bool EngineViewModel::isManagedProcess() const {
+    return !m_enginePath.startsWith("http://", Qt::CaseInsensitive) &&
+           !m_enginePath.startsWith("https://", Qt::CaseInsensitive);
 }
 
 void EngineViewModel::setCurrentEngine(const QString &engine) {
     if (m_currentEngine == engine) return;
     m_currentEngine = engine;
-
-    if (engine.compare("Ollama", Qt::CaseInsensitive) == 0 ||
-        engine.compare("LM Studio", Qt::CaseInsensitive) == 0) {
-        if (!m_enginePath.startsWith("http")) {
-            m_enginePath.clear();
-        }
-    }
     syncServerUrl();
-    emit currentEngineChanged();
-    emit enginePathChanged();
+    m_agentEngine->resetModelCapabilities();
+    if (!isManagedProcess()) {
+        stopHealthPolling();
+    }
     saveSettings();
+    emit currentEngineChanged();
 }
 
 void EngineViewModel::setEnginePath(const QString &path) {
-    const QString clean = path.trimmed().startsWith("http") ? path.trimmed() : ChatUiHelper::normalizeFilePath(path);
+    const QString clean = ChatUiHelper::normalizeFilePath(path);
     if (m_enginePath == clean) return;
     m_enginePath = clean;
     syncServerUrl();
-    emit enginePathChanged();
+    if (!isManagedProcess()) {
+        stopHealthPolling();
+    }
     saveSettings();
+    emit enginePathChanged();
 }
 
 void EngineViewModel::setMaxContext(int context) {
-    if (m_maxContext == context) return;
-    m_maxContext = context;
-    m_agentEngine->setMaxContextTokens(context);
-    emit maxContextChanged();
+    const int clamped = qBound(1024, context, 131072);
+    if (m_maxContext == clamped) return;
+    m_maxContext = clamped;
+    m_agentEngine->setMaxContextTokens(m_maxContext);
     saveSettings();
+    emit maxContextChanged();
 }
 
 void EngineViewModel::setTemperature(double temp) {
@@ -70,8 +85,8 @@ void EngineViewModel::setTemperature(double temp) {
     if (qFuzzyCompare(m_temperature, clamped)) return;
     m_temperature = clamped;
     m_agentEngine->setTemperature(m_temperature);
-    emit inferenceParamsChanged();
     saveSettings();
+    emit inferenceParamsChanged();
 }
 
 void EngineViewModel::setTopP(double topP) {
@@ -79,115 +94,174 @@ void EngineViewModel::setTopP(double topP) {
     if (qFuzzyCompare(m_topP, clamped)) return;
     m_topP = clamped;
     m_agentEngine->setTopP(m_topP);
-    emit inferenceParamsChanged();
     saveSettings();
+    emit inferenceParamsChanged();
 }
 
 void EngineViewModel::setGpuLayers(int layers) {
-    const int clamped = qBound(0, layers, 128);
+    const int clamped = qBound(0, layers, 999);
     if (m_gpuLayers == clamped) return;
     m_gpuLayers = clamped;
-    emit inferenceParamsChanged();
     saveSettings();
-}
-
-int EngineViewModel::autoDetectGpuLayers(const QString &vramTelemetry) {
-    const int optimal = ChatUiHelper::calculateOptimalGpuLayers(m_currentModel, vramTelemetry);
-    setGpuLayers(optimal);
-    return optimal;
+    emit inferenceParamsChanged();
 }
 
 void EngineViewModel::loadModel(const QString &alias, const QString &path) {
-    const QString clean = ChatUiHelper::normalizeFilePath(path);
-    const QString targetModel = alias + " (" + clean + ")";
-    if (m_currentModel == targetModel) return;
-
-    m_currentModel = targetModel;
-    emit currentModelChanged();
+    const QString cleanPath = ChatUiHelper::normalizeFilePath(path);
+    m_currentModel = QStringLiteral("%1 (%2)").arg(alias, QFileInfo(cleanPath).fileName());
+    m_agentEngine->resetModelCapabilities();
     saveSettings();
+    emit currentModelChanged();
 
-    if (m_engineManager->isRunning() && m_currentEngine == "llama.cpp") {
-        m_engineManager->stopServer();
-        QTimer::singleShot(450, this, [this, clean]() {
-            m_engineManager->startServer(m_enginePath, clean, m_gpuLayers, m_maxContext);
-        });
+    if (isManagedProcess()) {
+        if (m_engineManager->isRunning()) {
+            // Encolar el nuevo modelo y detener el actual; runningChanged lanzará el nuevo al cerrarse
+            m_pendingModelPath = cleanPath;
+            setIsLoadingModel(true);
+            m_engineManager->stopServer();
+        } else {
+            m_pendingModelPath.clear();
+            m_engineManager->startServer(m_enginePath, cleanPath, m_gpuLayers, m_maxContext);
+            startHealthPolling();
+        }
+    } else {
+        stopHealthPolling();
     }
 }
 
 void EngineViewModel::addModel(const QString &path, const QString &alias) {
-    const QString clean = ChatUiHelper::normalizeFilePath(path);
-    if (clean.isEmpty() || alias.isEmpty()) return;
-    QVariantMap modelData;
-    modelData["path"] = clean;
-    modelData["alias"] = alias;
-    m_localModels.append(modelData);
-    emit localModelsChanged();
+    const QString cleanPath = ChatUiHelper::normalizeFilePath(path);
+    if (cleanPath.isEmpty()) return;
+
+    const QString finalAlias = alias.trimmed().isEmpty()
+                                   ? QFileInfo(cleanPath).completeBaseName()
+                                   : alias.trimmed();
+
+    QVariantMap entry;
+    entry["alias"] = finalAlias;
+    entry["path"] = cleanPath;
+    m_localModels.append(entry);
+
     saveSettings();
+    emit localModelsChanged();
 }
 
 void EngineViewModel::removeModel(int index) {
     if (index < 0 || index >= m_localModels.size()) return;
-    QVariantMap removed = m_localModels.at(index).toMap();
     m_localModels.removeAt(index);
-
-    if (m_currentModel.startsWith(removed["alias"].toString() + " (")) {
-        if (!m_localModels.isEmpty()) {
-            QVariantMap first = m_localModels.first().toMap();
-            loadModel(first["alias"].toString(), first["path"].toString());
-        } else {
-            m_currentModel = QStringLiteral("Ninguno");
-            emit currentModelChanged();
-            if (m_engineManager->isRunning()) m_engineManager->stopServer();
-        }
-    }
-    emit localModelsChanged();
     saveSettings();
+    emit localModelsChanged();
+}
+
+int EngineViewModel::autoDetectGpuLayers(const QString &vramTelemetry) {
+    static const QRegularExpression rx(R"(/\s*(\d+)\s*MB)");
+    const auto match = rx.match(vramTelemetry);
+    if (match.hasMatch()) {
+        const int totalMb = match.captured(1).toInt();
+        int recommended = 0;
+        if (totalMb >= 12000)      recommended = 99;
+        else if (totalMb >= 7500)  recommended = 35;
+        else if (totalMb >= 3800)  recommended = 20;
+        setGpuLayers(recommended);
+        return recommended;
+    }
+    return m_gpuLayers;
+}
+
+void EngineViewModel::syncServerUrl() {
+    if (!isManagedProcess()) {
+        QString baseUrl = m_enginePath.trimmed();
+        while (baseUrl.endsWith('/')) baseUrl.chop(1);
+        if (!baseUrl.endsWith("/v1/chat/completions")) {
+            baseUrl += QStringLiteral("/v1/chat/completions");
+        }
+        m_agentEngine->setServerUrl(baseUrl);
+        return;
+    }
+
+    if (m_currentEngine == "Ollama") {
+        m_agentEngine->setServerUrl(QStringLiteral("http://127.0.0.1:11434/v1/chat/completions"));
+    } else if (m_currentEngine == "LM Studio") {
+        m_agentEngine->setServerUrl(QStringLiteral("http://127.0.0.1:1234/v1/chat/completions"));
+    } else {
+        m_agentEngine->setServerUrl(QStringLiteral("http://127.0.0.1:8080/v1/chat/completions"));
+    }
 }
 
 void EngineViewModel::saveSettings() const {
-    QSettings settings("FronterMind", "Harness");
-    settings.setValue("engine", m_currentEngine);
-    settings.setValue("enginePath", m_enginePath);
-    settings.setValue("currentModel", m_currentModel);
-    settings.setValue("maxContext", m_maxContext);
-    settings.setValue("temperature", m_temperature);
-    settings.setValue("topP", m_topP);
-    settings.setValue("gpuLayers", m_gpuLayers);
-
-    QJsonArray modelsArray;
-    for (const QVariant &item : m_localModels) {
-        QVariantMap map = item.toMap();
-        QJsonObject obj;
-        obj["path"] = ChatUiHelper::normalizeFilePath(map["path"].toString());
-        obj["alias"] = map["alias"].toString();
-        modelsArray.append(obj);
-    }
-    settings.setValue("models", QJsonDocument(modelsArray).toJson(QJsonDocument::Compact));
+    QSettings s("FronterMind", "Harness");
+    s.setValue("engine/current", m_currentEngine);
+    s.setValue("engine/path", m_enginePath);
+    s.setValue("engine/currentModel", m_currentModel);
+    s.setValue("engine/maxContext", m_maxContext);
+    s.setValue("engine/temperature", m_temperature);
+    s.setValue("engine/topP", m_topP);
+    s.setValue("engine/gpuLayers", m_gpuLayers);
+    s.setValue("engine/localModels", m_localModels);
 }
 
 void EngineViewModel::loadSettings() {
-    QSettings settings("FronterMind", "Harness");
-    m_currentEngine = settings.value("engine", "llama.cpp").toString();
-    const QString rawPath = settings.value("enginePath", "").toString();
-    m_enginePath = rawPath.trimmed().startsWith("http") ? rawPath.trimmed() : ChatUiHelper::normalizeFilePath(rawPath);
-    m_currentModel = settings.value("currentModel", "Ninguno").toString();
-    m_maxContext = settings.value("maxContext", 4096).toInt();
-    m_temperature = settings.value("temperature", 0.4).toDouble();
-    m_topP = settings.value("topP", 0.95).toDouble();
-    m_gpuLayers = settings.value("gpuLayers", 99).toInt();
+    QSettings s("FronterMind", "Harness");
 
-    const QString modelsJson = settings.value("models", "").toString();
-    if (!modelsJson.isEmpty()) {
-        QJsonDocument doc = QJsonDocument::fromJson(modelsJson.toUtf8());
-        if (doc.isArray()) {
-            m_localModels.clear();
-            for (const QJsonValue &val : doc.array()) {
-                QJsonObject obj = val.toObject();
-                QVariantMap map;
-                map["path"] = ChatUiHelper::normalizeFilePath(obj["path"].toString());
-                map["alias"] = obj["alias"].toString();
-                m_localModels.append(map);
-            }
-        }
+    auto readSetting = [&s](const QString &newKey, const QString &oldKey, const QVariant &fallback) -> QVariant {
+        if (s.contains(newKey)) return s.value(newKey);
+        if (s.contains(oldKey)) return s.value(oldKey);
+        return fallback;
+    };
+
+    m_currentEngine = readSetting("engine/current",      "currentEngine", "llama.cpp").toString();
+    m_enginePath    = readSetting("engine/path",         "enginePath",    "/usr/bin/llama-server").toString();
+    m_currentModel  = readSetting("engine/currentModel", "currentModel",  "Ninguno").toString();
+    m_maxContext    = readSetting("engine/maxContext",   "maxContext",    4096).toInt();
+    m_temperature   = readSetting("engine/temperature",  "temperature",   0.4).toDouble();
+    m_topP          = readSetting("engine/topP",         "topP",          0.95).toDouble();
+    m_gpuLayers     = readSetting("engine/gpuLayers",    "gpuLayers",     99).toInt();
+    m_localModels   = readSetting("engine/localModels",  "localModels",   QVariantList()).toList();
+}
+
+// ============================================================================
+// SECCIÓN: SONDEO DE SALUD (/health) PARA CARGA EN CALIENTE DEL MODELO
+// ============================================================================
+void EngineViewModel::setIsLoadingModel(bool loading) {
+    if (m_isLoadingModel != loading) {
+        m_isLoadingModel = loading;
+        emit isLoadingModelChanged();
     }
+}
+
+void EngineViewModel::startHealthPolling() {
+    m_healthAttempts = 0;
+    setIsLoadingModel(true);
+    m_healthTimer->start();
+    checkServerHealth();
+}
+
+void EngineViewModel::stopHealthPolling() {
+    if (m_healthTimer->isActive()) {
+        m_healthTimer->stop();
+    }
+    setIsLoadingModel(false);
+}
+
+void EngineViewModel::checkServerHealth() {
+    if (++m_healthAttempts > 150 || !m_engineManager->isRunning()) {
+        stopHealthPolling();
+        return;
+    }
+
+    QUrl healthUrl(m_agentEngine->serverUrl());
+    healthUrl.setPath(QStringLiteral("/health"));
+
+    QNetworkRequest req(healthUrl);
+    req.setTransferTimeout(1000);
+
+    QNetworkReply *reply = m_healthNet->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+
+        if (reply->error() == QNetworkReply::NoError && httpCode == 200) {
+            stopHealthPolling();
+        }
+    });
 }

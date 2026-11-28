@@ -7,6 +7,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
+#include <QGuiApplication>
+#include <QClipboard>
 
 ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM, QObject *parent)
     : QObject(parent)
@@ -19,10 +21,12 @@ ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM
         m_agentEngine->setWorkspaceDir(savedWs);
     }
 
+    loadChatHistory();
+
     connect(m_agentEngine, &AgentEngine::startedGenerating, this, [this]() {
         m_isGenerating = true;
         emit isGeneratingChanged();
-        m_chatMessages.append("Agente: Analizando solicitud y planificando pasos...");
+        m_messageModel.append("Agente: Analizando solicitud y planificando pasos...");
         emit chatMessagesChanged();
     });
 
@@ -32,13 +36,13 @@ ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM
         const QString stepLine = "Tool: " + ChatUiHelper::formatNaturalToolStatus(toolName, targetSummary, isError);
         const QString nextThought = ChatUiHelper::nextMonologueForTool(toolName, targetSummary);
 
-        if (!m_chatMessages.isEmpty() && m_chatMessages.last().startsWith("Agente: ")) {
-            const int lastIdx = m_chatMessages.size() - 1;
-            m_chatMessages.insert(lastIdx, stepLine);
-            m_chatMessages.last() = nextThought;
+        if (!m_messageModel.isEmpty() && m_messageModel.last().startsWith("Agente: ")) {
+            const int lastIdx = m_messageModel.size() - 1;
+            m_messageModel.insertAt(lastIdx, stepLine);
+            m_messageModel.updateLast(nextThought);
         } else {
-            m_chatMessages.append(stepLine);
-            m_chatMessages.append(nextThought);
+            m_messageModel.append(stepLine);
+            m_messageModel.append(nextThought);
         }
         emit chatMessagesChanged();
     });
@@ -52,26 +56,24 @@ ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM
             const QString preview = lastLine.length() > 80 ? lastLine.left(80) : lastLine;
 
             const QString thinkingBubble = QStringLiteral("Agente: %1...").arg(preview);
-            if (!m_chatMessages.isEmpty() && m_chatMessages.last().startsWith("Agente: ") &&
-                m_chatMessages.last().endsWith("...")) {
-                m_chatMessages.last() = thinkingBubble;
+            if (!m_messageModel.isEmpty() && m_messageModel.last().startsWith("Agente: ") &&
+                m_messageModel.last().endsWith("...")) {
+                m_messageModel.updateLast(thinkingBubble);
             } else {
-                m_chatMessages.append(thinkingBubble);
+                m_messageModel.append(thinkingBubble);
             }
-            emit chatMessagesChanged();
             return;
         }
 
         removeTemporaryStatusBubble();
 
         const QString liveBubble = QStringLiteral("Agente: ") + partialContent;
-        if (!m_chatMessages.isEmpty() && m_chatMessages.last().startsWith("Agente: ") &&
-            !m_chatMessages.last().endsWith("...")) {
-            m_chatMessages.last() = liveBubble;
+        if (!m_messageModel.isEmpty() && m_messageModel.last().startsWith("Agente: ") &&
+            !m_messageModel.last().endsWith("...")) {
+            m_messageModel.updateLast(liveBubble);
         } else {
-            m_chatMessages.append(liveBubble);
+            m_messageModel.append(liveBubble);
         }
-        emit chatMessagesChanged();
     });
 
     connect(m_agentEngine, &AgentEngine::messageReceived, this, [this](const QString &response) {
@@ -80,20 +82,21 @@ ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM
         removeTemporaryStatusBubble();
 
         const QString finalBubble = QStringLiteral("Agente: ") + response;
-        if (!m_chatMessages.isEmpty() && m_chatMessages.last().startsWith("Agente: ") &&
-            !m_chatMessages.last().endsWith("...")) {
-            m_chatMessages.last() = finalBubble;
+        if (!m_messageModel.isEmpty() && m_messageModel.last().startsWith("Agente: ") &&
+            !m_messageModel.last().endsWith("...")) {
+            m_messageModel.updateLast(finalBubble);
         } else {
-            m_chatMessages.append(finalBubble);
+            m_messageModel.append(finalBubble);
         }
         emit chatMessagesChanged();
+        saveChatHistory();
     });
 
     connect(m_agentEngine, &AgentEngine::errorOccurred, this, [this](const QString &error) {
         m_isGenerating = false;
         emit isGeneratingChanged();
         removeTemporaryStatusBubble();
-        m_chatMessages.append("Sistema: Error - " + error);
+        m_messageModel.append("Sistema: Error - " + error);
         emit chatMessagesChanged();
     });
 
@@ -103,6 +106,7 @@ ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM
             emit isGeneratingChanged();
             removeTemporaryStatusBubble();
             emit chatMessagesChanged();
+            saveChatHistory();
         }
     });
 
@@ -115,10 +119,10 @@ ChatViewModel::ChatViewModel(AgentEngine *agentEngine, EngineViewModel *engineVM
 }
 
 void ChatViewModel::removeTemporaryStatusBubble() {
-    while (!m_chatMessages.isEmpty()) {
-        const QString &lastMsg = m_chatMessages.last();
+    while (!m_messageModel.isEmpty()) {
+        const QString &lastMsg = m_messageModel.last();
         if (lastMsg.startsWith("Agente: ") && lastMsg.endsWith("...")) {
-            m_chatMessages.removeLast();
+            m_messageModel.removeLast();
         } else {
             break;
         }
@@ -166,14 +170,43 @@ void ChatViewModel::sendMessage(const QString &text) {
     if (!m_attachedFileContent.isEmpty()) {
         finalMessage = QStringLiteral("Contenido del archivo '%1':\n\n```\n%2\n```\n\n%3")
                            .arg(m_attachedFileName, m_attachedFileContent, text);
-        m_chatMessages.append("Tú: [Archivo: " + m_attachedFileName + "] " + text);
+        m_messageModel.append("Tú: [Archivo: " + m_attachedFileName + "] " + text);
         clearAttachment();
     } else {
-        m_chatMessages.append("Tú: " + text);
+        m_messageModel.append("Tú: " + text);
     }
 
+    m_lastUserPrompt = finalMessage;
     emit chatMessagesChanged();
+    saveChatHistory();
     m_agentEngine->sendMessage(activeModel, finalMessage);
+}
+
+void ChatViewModel::regenerateLastResponse() {
+    if (m_isGenerating || m_messageModel.isEmpty()) return;
+
+    while (!m_messageModel.isEmpty() && !m_messageModel.last().startsWith("Tú:")) {
+        m_messageModel.removeLast();
+    }
+
+    if (m_lastUserPrompt.isEmpty() && !m_messageModel.isEmpty() && m_messageModel.last().startsWith("Tú: ")) {
+        m_lastUserPrompt = m_messageModel.last().mid(4).trimmed();
+    }
+
+    if (m_lastUserPrompt.isEmpty()) return;
+
+    emit chatMessagesChanged();
+    const QString activeModel = m_engineVM ? m_engineVM->currentModel() : QStringLiteral("local");
+    m_agentEngine->sendMessage(activeModel, m_lastUserPrompt);
+}
+
+void ChatViewModel::copyMessageToClipboard(const QString &rawMessage) const {
+    if (QClipboard *cb = QGuiApplication::clipboard()) {
+        QString clean = rawMessage;
+        if (clean.startsWith("Agente: ")) clean.remove(0, 8);
+        else if (clean.startsWith("Tú: ")) clean.remove(0, 4);
+        cb->setText(clean.trimmed());
+    }
 }
 
 void ChatViewModel::stopGeneration() {
@@ -182,14 +215,28 @@ void ChatViewModel::stopGeneration() {
 
 void ChatViewModel::clearChat() {
     m_agentEngine->stopGeneration();
-    m_chatMessages.clear();
+    m_messageModel.clear();
+    m_lastUserPrompt.clear();
     m_agentEngine->clearMemory();
     m_usedTokens = 0;
+    saveChatHistory();
     emit chatMessagesChanged();
     emit tokensChanged();
 }
 
 void ChatViewModel::appendSystemMessage(const QString &msg) {
-    m_chatMessages.append("Sistema: " + msg);
+    m_messageModel.append("Sistema: " + msg);
     emit chatMessagesChanged();
+}
+
+void ChatViewModel::saveChatHistory() const {
+    QSettings settings("FronterMind", "Harness");
+    settings.setValue("chat/sessionMessages", m_messageModel.toStringList());
+    settings.setValue("chat/lastUserPrompt", m_lastUserPrompt);
+}
+
+void ChatViewModel::loadChatHistory() {
+    QSettings settings("FronterMind", "Harness");
+    m_messageModel.setAll(settings.value("chat/sessionMessages").toStringList());
+    m_lastUserPrompt = settings.value("chat/lastUserPrompt").toString();
 }

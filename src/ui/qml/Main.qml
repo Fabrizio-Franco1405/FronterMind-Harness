@@ -18,7 +18,7 @@ Window {
     // --- SECCIÓN 1: DIMENSIONES INICIALES Y TOPE MÍNIMO ESTRICTO ---
     width: 1280
     height: 820
-    minimumWidth: 1080
+    minimumWidth: 1280
     minimumHeight: 680
 
     ColumnLayout {

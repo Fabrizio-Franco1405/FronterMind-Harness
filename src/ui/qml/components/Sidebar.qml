@@ -1,6 +1,6 @@
 // ============================================================================
 // ARCHIVO: src/ui/qml/components/Sidebar.qml
-// VIEWMODEL ASOCIADO: engineVM (EngineViewModel)
+// VIEWMODEL ASOCIADO: engineVM (EngineViewModel) y updateVM (UpdateViewModel)
 // ============================================================================
 import QtQuick
 import QtQuick.Controls
@@ -14,7 +14,6 @@ Rectangle {
 
     property int currentIndex: 0
 
-    // Línea divisoria derecha
     Rectangle {
         width: 1
         height: parent.height
@@ -116,7 +115,11 @@ Rectangle {
             Layout.preferredHeight: 54
             radius: 10
             color: theme.bgBase
-            border.color: engineVM.processManager.isRunning ? "#a6e3a1" : theme.borderColor
+            border.color: engineVM.isLoadingModel
+                          ? "#f9e2af"
+                          : ((engineVM.processManager.isRunning || !engineVM.isManagedProcess)
+                             ? "#a6e3a1"
+                             : theme.borderColor)
             border.width: 1
 
             RowLayout {
@@ -127,9 +130,11 @@ Rectangle {
 
                 Rectangle {
                     width: 8; height: 8; radius: 4
-                    color: (engineVM.processManager.isRunning || engineVM.currentEngine !== "llama.cpp")
-                           ? "#a6e3a1"
-                           : "#f38ba8"
+                    color: engineVM.isLoadingModel
+                           ? "#f9e2af"
+                           : ((engineVM.processManager.isRunning || !engineVM.isManagedProcess)
+                              ? "#a6e3a1"
+                              : "#f38ba8")
                 }
 
                 ColumnLayout {
@@ -137,9 +142,11 @@ Rectangle {
                     spacing: 2
 
                     Text {
-                        text: engineVM.currentEngine !== "llama.cpp"
-                              ? "Modo API Externa"
-                              : (engineVM.processManager.isRunning ? "Servidor Activo" : "Servidor Detenido")
+                        text: engineVM.isLoadingModel
+                              ? "Cargando modelo..."
+                              : (!engineVM.isManagedProcess
+                                 ? "Modo API Externa"
+                                 : (engineVM.processManager.isRunning ? "Servidor Activo" : "Servidor Detenido"))
                         color: theme.textPrimary
                         font.family: theme.fontFamily
                         font.pixelSize: 12
@@ -147,11 +154,7 @@ Rectangle {
                     }
 
                     Text {
-                        text: engineVM.currentEngine === "Ollama"
-                              ? "Ollama • 127.0.0.1:11434"
-                              : (engineVM.currentEngine === "LM Studio"
-                                 ? "LM Studio • 127.0.0.1:1234"
-                                 : "llama.cpp • 127.0.0.1:8080")
+                        text: engineVM.currentEngine
                         color: theme.textSecondary
                         font.family: theme.monoFontFamily
                         font.pixelSize: 10
@@ -162,8 +165,35 @@ Rectangle {
             }
         }
 
+        // --- SECCIÓN 4: AVISO DE NUEVA ACTUALIZACIÓN EN GITHUB ---
+        Rectangle {
+            visible: updateVM.updateAvailable
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            radius: 8
+            color: updateMouse.containsMouse ? "#b4befe" : theme.accentColor
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: "Actualizar a v" + updateVM.latestVersion
+                color: "#11111b"
+                font.family: theme.fontFamily
+                font.pixelSize: 12
+                font.bold: true
+            }
+
+            MouseArea {
+                id: updateMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: updateVM.openUpdatePage()
+            }
+        }
+
         Text {
-            text: "v0.2.0 Alpha"
+            text: "v" + updateVM.currentVersion + " Alpha"
             color: theme.textSecondary
             font.family: theme.monoFontFamily
             font.pixelSize: 11

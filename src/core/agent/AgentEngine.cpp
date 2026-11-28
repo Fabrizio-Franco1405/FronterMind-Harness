@@ -1,5 +1,5 @@
 // ============================================================================
-// SECCIÓN 1: CABECERAS E INCLUSIONES DE HERRAMIENTAS NATIVAS
+// ARCHIVO: src/core/agent/AgentEngine.cpp
 // ============================================================================
 #include "AgentEngine.h"
 #include "tools/FileSystemTools.h"
@@ -15,7 +15,7 @@
 #include <QDate>
 
 // ============================================================================
-// SECCIÓN 2: INICIALIZACIÓN DEL MOTOR Y REGISTRO DE HERRAMIENTAS C++
+// SECCIÓN 1: INICIALIZACIÓN DEL MOTOR Y REGISTRO DE HERRAMIENTAS C++
 // ============================================================================
 AgentEngine::AgentEngine(QObject *parent)
     : QObject(parent)
@@ -38,47 +38,43 @@ void AgentEngine::setWorkspaceDir(const QString &dirPath) {
 }
 
 // ============================================================================
-// SECCIÓN 3: SYSTEM PROMPT CON PROTOCOLO DUAL DE HERRAMIENTAS (OPENAI + XML)
+// SECCIÓN 2: SYSTEM PROMPT LIMPIO Y NEUTRAL (SIN CONTAMINACIÓN DE EJEMPLOS)
 // ============================================================================
 void AgentEngine::updateSystemPromptWithWorkspace() {
     const QString today = QDate::currentDate().toString(Qt::ISODate);
-    const QString currentYear = QString::number(QDate::currentDate().year());
 
     m_memory.setSystemPrompt(QStringLiteral(
-        "Eres FronterMind, un ingeniero de software e investigador autónomo ejecutándose localmente.\n"
-        "Fecha actual del sistema: %1.\n"
-        "Directorio raíz del proyecto activo (Workspace): '%2'.\n\n"
-        "HERRAMIENTAS DISPONIBLES (TIENES ACCESO REAL A INTERNET Y AL DISCO DURO):\n"
-        "- web_search: {\"query\": \"texto a buscar en internet (incluye %3 para temas actuales)\"}\n"
-        "- http_fetch: {\"url\": \"https://...\"}\n"
-        "- list_directory: {\"path\": \".\"}\n"
-        "- read_file: {\"path\": \"ruta/archivo\"}\n"
-        "- write_file: {\"path\": \"ruta/archivo\", \"content\": \"contenido\"}\n"
-        "- edit_file: {\"path\": \"ruta/archivo\", \"search_text\": \"...\", \"replace_text\": \"...\"}\n"
-        "- run_shell_command: {\"command\": \"comando\"}\n\n"
-        "REGLA OBLIGATORIA: Cuando necesites buscar en internet o leer/modificar archivos, NO respondas con suposiciones. "
-        "Invoca la herramienta usando tool_calls nativos O escribiendo exactamente este bloque XML:\n"
-        "<tool_call>\n{\"name\": \"web_search\", \"arguments\": {\"query\": \"latest C++ standard %3\"}}\n</tool_call>\n"
-        "Responde en Markdown limpio y jamás utilices emojis.")
-        .arg(today, m_workspaceDir, currentYear));
+        "Eres FronterMind, un asistente de ingeniería de software e inteligencia artificial ejecutándose localmente. "
+        "Fecha actual: %1. Directorio del proyecto (Workspace): '%2'. "
+        "Responde siempre de forma natural, directa y precisa. "
+        "Usa la herramienta de búsqueda web siempre que el usuario pregunte por eventos recientes, lanzamientos, "
+        "noticias o datos actualizados que no conozcas con certeza. "
+        "Usa las herramientas de archivos o terminal cuando el usuario pida inspeccionar o modificar el proyecto. "
+        "Si el usuario solo saluda o conversa, responde normalmente sin invocar herramientas.")
+        .arg(today, m_workspaceDir));
 }
 
 // ============================================================================
-// SECCIÓN 4: PARSER UNIVERSAL DE <tool_call> Y LIMPIEZA DE PENSAMIENTO
+// SECCIÓN 3: PARSER AUXILIAR DE TOOL CALLS EN TEXTO Y LIMPIEZA DE <think>
 // ============================================================================
 QList<ToolCallData> AgentEngine::extractXmlToolCalls(QString &contentInOut) {
     QList<ToolCallData> calls;
 
-    // Estándar Hermes / Qwen / DeepSeek: <tool_call>{"name": "...", "arguments": {...}}</tool_call>
-    static const QRegularExpression xmlToolRegex(
-        R"(<tool_call>\s*(\{[\s\S]*?\})\s*</tool_call>)",
+    static const QRegularExpression toolBlockRegex(
+        R"((?:<tool_call>|```(?:xml|json|tool_call)?)\s*(\{\s*"name"\s*:\s*"[^"]+"\s*,\s*"arguments"\s*:\s*\{[\s\S]*?\}\s*\})\s*(?:</tool_call>|```))",
         QRegularExpression::CaseInsensitiveOption
     );
 
-    auto it = xmlToolRegex.globalMatch(contentInOut);
+    auto it = toolBlockRegex.globalMatch(contentInOut);
     int idx = 1;
+    int firstMatchPos = -1;
+
     while (it.hasNext()) {
         auto match = it.next();
+        if (firstMatchPos == -1) {
+            firstMatchPos = match.capturedStart();
+        }
+
         QJsonParseError err;
         const QJsonDocument doc = QJsonDocument::fromJson(match.captured(1).toUtf8(), &err);
         if (err.error == QJsonParseError::NoError && doc.isObject()) {
@@ -86,7 +82,7 @@ QList<ToolCallData> AgentEngine::extractXmlToolCalls(QString &contentInOut) {
             const QString fnName = obj["name"].toString().trimmed();
             if (!fnName.isEmpty()) {
                 ToolCallData call;
-                call.id = QStringLiteral("call_xml_%1").arg(idx++);
+                call.id = QStringLiteral("call_text_%1").arg(idx++);
                 call.name = fnName;
                 if (obj["arguments"].isObject()) {
                     call.argumentsJson = QString::fromUtf8(
@@ -102,9 +98,8 @@ QList<ToolCallData> AgentEngine::extractXmlToolCalls(QString &contentInOut) {
         }
     }
 
-    if (!calls.isEmpty()) {
-        contentInOut.remove(xmlToolRegex);
-        contentInOut = contentInOut.trimmed();
+    if (!calls.isEmpty() && firstMatchPos != -1) {
+        contentInOut = contentInOut.left(firstMatchPos).trimmed();
     }
 
     return calls;
@@ -131,7 +126,7 @@ QString AgentEngine::stripThinkingBlocks(const QString &text) {
 }
 
 // ============================================================================
-// SECCIÓN 5: GESTIÓN DE MEMORIA, MCP Y CANCELACIÓN DE GENERACIÓN
+// SECCIÓN 4: GESTIÓN DE MEMORIA, MCP Y CANCELACIÓN DE GENERACIÓN
 // ============================================================================
 void AgentEngine::clearMemory() {
     stopGeneration();
@@ -160,15 +155,23 @@ bool AgentEngine::addMcpServer(const QString &name, const QString &command, cons
     return true;
 }
 
+// ============================================================================
+// SECCIÓN 4.1: CANCELACIÓN SEGURA DE GENERACIÓN (SIN DEREFERENCE DE NULLPTR)
+// ============================================================================
 void AgentEngine::stopGeneration() {
     if (m_activeReply) {
-        m_activeReply->abort();
-        m_activeReply->deleteLater();
-        m_activeReply = nullptr;
+        QNetworkReply *reply = m_activeReply.data();
+        m_activeReply = nullptr; // Limpiar ANTES de abort() para evitar re-entrada nula
+        reply->disconnect(this); // Evitar que finished/readyRead disparen lógica duplicada
+        reply->abort();
+        reply->deleteLater();
     }
     emit finishedGenerating();
 }
 
+// ============================================================================
+// SECCIÓN 5: ENTRADA DE MENSAJE Y SONDEO AGNÓSTICO DE CAPACIDADES (/props)
+// ============================================================================
 void AgentEngine::sendMessage(const QString &modelName, const QString &text) {
     Q_UNUSED(modelName);
     if (text.trimmed().isEmpty()) return;
@@ -177,11 +180,49 @@ void AgentEngine::sendMessage(const QString &modelName, const QString &text) {
     m_memory.addUserMessage(text);
     emit tokensUpdated(m_memory.usedTokens(), 0, m_memory.usedTokens());
 
-    performInferenceStep(8);
+    if (!m_toolsCapabilityProbed) {
+        probeServerCapabilitiesAndRun(8);
+    } else {
+        performInferenceStep(8);
+    }
+}
+
+void AgentEngine::probeServerCapabilitiesAndRun(int remainingSteps) {
+    QUrl propsUrl(m_serverUrl);
+    propsUrl.setPath(QStringLiteral("/props"));
+
+    QNetworkRequest req(propsUrl);
+    req.setTransferTimeout(1500);
+
+    QNetworkReply *reply = m_networkManager->get(req);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, remainingSteps]() {
+        reply->deleteLater();
+        m_toolsCapabilityProbed = true;
+        m_modelSupportsTools = true; // Optimista por defecto para backends sin /props (Ollama / LM Studio)
+
+        if (reply->error() == QNetworkReply::NoError) {
+            const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
+
+            // 1. Estándar moderno de llama-server: chat_template_caps.supports_tools
+            if (obj.contains("chat_template_caps") && obj["chat_template_caps"].isObject()) {
+                const QJsonObject caps = obj["chat_template_caps"].toObject();
+                if (caps.contains("supports_tools")) {
+                    m_modelSupportsTools = caps["supports_tools"].toBool(false);
+                }
+            }
+            // 2. Fallback: revisar si la plantilla Jinja del GGUF menciona "tools"
+            else if (obj.contains("chat_template") && obj["chat_template"].isString()) {
+                const QString tpl = obj["chat_template"].toString();
+                m_modelSupportsTools = tpl.contains("tools", Qt::CaseSensitive);
+            }
+        }
+
+        performInferenceStep(remainingSteps);
+    });
 }
 
 // ============================================================================
-// SECCIÓN 6: BUCLE DE INFERENCIA CON STREAMING SSE EN TIEMPO REAL (LATENCIA 0)
+// SECCIÓN 6: BUCLE DE INFERENCIA CON STREAMING SSE Y FALLBACK AUTOMÁTICO
 // ============================================================================
 void AgentEngine::performInferenceStep(int remainingSteps) {
     if (remainingSteps <= 0) {
@@ -203,7 +244,7 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
     rootObj["repeat_penalty"] = 1.12;
     rootObj["stream"] = true;
 
-    if (!m_toolRegistry.isEmpty()) {
+    if (!m_toolRegistry.isEmpty() && m_modelSupportsTools) {
         rootObj["tools"] = m_toolRegistry.buildToolsJson();
         rootObj["tool_choice"] = QStringLiteral("auto");
     }
@@ -216,7 +257,7 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
     QNetworkReply *reply = m_networkManager->post(request, doc.toJson(QJsonDocument::Compact));
     m_activeReply = reply;
 
-    // --- 6.1: Lectura en tiempo real de fragmentos Server-Sent Events (SSE) ---
+    // --- 6.1: Lectura en tiempo real de Server-Sent Events (SSE) ---
     connect(reply, &QNetworkReply::readyRead, this, [this, reply]() {
         if (m_activeReply != reply) return;
         m_sseBuffer.append(reply->readAll());
@@ -236,7 +277,6 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
 
             const QJsonObject chunkObj = chunkDoc.object();
 
-            // Actualizar contador de tokens si viene incluido en el chunk SSE
             if (chunkObj.contains("usage") && chunkObj["usage"].isObject()) {
                 const QJsonObject usage = chunkObj["usage"].toObject();
                 const int promptTok = usage["prompt_tokens"].toInt();
@@ -254,7 +294,6 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
             const QJsonObject choice = choices[0].toObject();
             const QJsonObject delta = choice["delta"].toObject();
 
-            // Acumular razonamiento (<think>) o contenido final token por token
             const QString reasoningDelta = delta["reasoning_content"].toString();
             const QString contentDelta   = delta["content"].toString();
 
@@ -271,7 +310,7 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
                 m_streamedContent += contentDelta;
             }
 
-            // Acumular tool_calls nativos de OpenAI transmitidos por partes (deltas)
+            // Acumular fragmentos de tool_calls nativos de OpenAI en streaming
             if (delta.contains("tool_calls") && delta["tool_calls"].isArray()) {
                 for (const QJsonValue &tcVal : delta["tool_calls"].toArray()) {
                     const QJsonObject tcDelta = tcVal.toObject();
@@ -304,14 +343,13 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
                 }
             }
 
-            // Emitir el avance en vivo a la interfaz si no hay tool_calls silenciosos en curso
             if (m_streamedToolCalls.isEmpty() && !m_streamedContent.isEmpty() && !m_streamedContent.contains("<tool_call>")) {
                 emit streamChunkReceived(m_streamedContent);
             }
         }
     });
 
-    // --- 6.2: Cierre del Stream SSE o Fallback JSON Completo ---
+    // --- 6.2: Cierre del Stream SSE, Fallback HTTP y Ejecución de Herramientas ---
     connect(reply, &QNetworkReply::finished, this, [this, reply, remainingSteps]() {
         if (m_activeReply == reply) {
             m_activeReply = nullptr;
@@ -324,12 +362,21 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
         }
 
         if (reply->error() != QNetworkReply::NoError) {
+            const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            // Fallback automático: si el servidor rechazó el payload con tools (400/500),
+            // desactivar tools para este modelo y reintentar limpiamente una sola vez.
+            if (m_modelSupportsTools && !m_toolRegistry.isEmpty() && (statusCode == 400 || statusCode == 500)) {
+                m_modelSupportsTools = false;
+                performInferenceStep(remainingSteps);
+                return;
+            }
+
             emit errorOccurred(reply->errorString());
             emit finishedGenerating();
             return;
         }
 
-        // Si el servidor devolvió un JSON normal sin prefijos "data:" (fallback no-SSE)
+        // Fallback para servidores que devuelven JSON completo sin formato SSE
         if (m_streamedContent.isEmpty() && m_streamedToolCalls.isEmpty() && !m_sseBuffer.trimmed().isEmpty()) {
             const QJsonDocument fullDoc = QJsonDocument::fromJson(m_sseBuffer);
             if (fullDoc.isObject()) {
@@ -353,7 +400,7 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
             }
         }
 
-        // 1. Recolectar llamadas a herramientas nativas (OpenAI tool_calls)
+        // 1. Recolectar tool_calls nativos de OpenAI
         QList<ToolCallData> parsedCalls;
         for (const QJsonValue &tcVal : m_streamedToolCalls) {
             const QJsonObject tcObj = tcVal.toObject();
@@ -374,12 +421,12 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
             parsedCalls.append(call);
         }
 
-        // 2. Si no hubo tool_calls nativos, buscar etiquetas <tool_call> en texto (DeepSeek-R1 / Qwen)
-        if (parsedCalls.isEmpty() && m_streamedContent.contains("<tool_call>", Qt::CaseInsensitive)) {
+        // 2. Fallback para bloques <tool_call> o JSON de herramienta en texto
+        if (parsedCalls.isEmpty() && m_streamedContent.contains("\"arguments\"")) {
             parsedCalls = extractXmlToolCalls(m_streamedContent);
         }
 
-        // 3. Si el agente solicitó ejecutar herramientas, ejecutarlas y continuar el ciclo
+        // 3. Ejecutar herramientas solicitadas y continuar el turno agéntico
         if (!parsedCalls.isEmpty()) {
             m_memory.addAssistantMessage(stripThinkingBlocks(m_streamedContent), parsedCalls);
 

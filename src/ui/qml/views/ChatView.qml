@@ -1,3 +1,7 @@
+// ============================================================================
+// ARCHIVO: src/ui/qml/views/ChatView.qml
+// VIEWMODEL ASOCIADO: chatVM (ChatViewModel) y engineVM (EngineViewModel)
+// ============================================================================
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -29,7 +33,6 @@ Item {
             Layout.preferredHeight: 72
             color: theme.bgBase
 
-            // Línea divisoria inferior de la cabecera
             Rectangle {
                 width: parent.width
                 height: 1
@@ -113,7 +116,6 @@ Item {
                     }
                 }
 
-                // Espaciador elástico central
                 Item { Layout.fillWidth: true }
 
                 // --- 2.3: Selector Desplegable de Modelo GGUF Activo ---
@@ -124,7 +126,6 @@ Item {
                     font.pixelSize: 13
                 }
 
-                // --- 2.3: Selector Desplegable de Modelo GGUF Activo (Sincronizado en tiempo real) ---
                 ComboBox {
                     id: modelSelector
                     Layout.preferredWidth: 220
@@ -198,7 +199,7 @@ Item {
         }
 
         // ====================================================================
-        // SECCIÓN 3: CONTENEDOR CENTRAL DEL CHAT (BIENVENIDA + LISTA DE MENSAJES)
+        // SECCIÓN 3: CONTENEDOR CENTRAL DEL CHAT (BIENVENIDA + LISTA INCREMENTAL)
         // ====================================================================
         Rectangle {
             Layout.fillWidth: true
@@ -209,7 +210,7 @@ Item {
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: 14
-                visible: backend.chatMessages.length === 0
+                visible: messageList.count === 0
 
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
@@ -247,35 +248,77 @@ Item {
                 }
             }
 
-            // --- 3.2: Lista Dinámica de Mensajes y Trazas del Agente ---
+            // --- 3.2: Lista Dinámica Incremental de Mensajes (Sin Parpadeo) ---
             ListView {
                 id: messageList
                 anchors.fill: parent
                 clip: true
                 spacing: 12
                 cacheBuffer: 2000
-                model: backend.chatMessages
-                visible: backend.chatMessages.length > 0
+                model: chatVM.messageModel
+                visible: count > 0
+                topMargin: 28; bottomMargin: 0; leftMargin: 30; rightMargin: 30
 
-                onCountChanged: Qt.callLater(positionViewAtEnd)
-                topMargin: 28; bottomMargin: 28; leftMargin: 30; rightMargin: 30
+                // Footer invisible que garantiza el margen inferior también en auto-scroll
+                footer: Item {
+                    width: messageList.width
+                    height: 32
+                }
+
+                // Función auxiliar que baja hasta el final real (incluyendo el footer)
+                function scrollToBottom() {
+                    if (contentHeight > height) {
+                        contentY = originY + contentHeight - height
+                    }
+                }
+
+                // Control de Auto-Scroll inteligente
+                property bool autoScroll: true
+                readonly property bool isNearBottom: contentHeight <= height || (contentY + height >= originY + contentHeight - 45)
+
+                onContentYChanged: {
+                    if (dragging || flicking) {
+                        autoScroll = isNearBottom
+                    }
+                }
+                onMovementEnded: autoScroll = isNearBottom
+                onContentHeightChanged: {
+                    if (autoScroll) Qt.callLater(scrollToBottom)
+                }
+                onCountChanged: {
+                    if (autoScroll) Qt.callLater(scrollToBottom)
+                }
+
+                Connections {
+                    target: chatVM
+                    function onIsGeneratingChanged() {
+                        if (chatVM.isGenerating) {
+                            messageList.autoScroll = true
+                            Qt.callLater(messageList.scrollToBottom)
+                        }
+                    }
+                }
 
                 ScrollBar.vertical: ScrollBar {
+                    id: vScrollBar
                     policy: ScrollBar.AsNeeded
+                    onActiveChanged: {
+                        if (!active) messageList.autoScroll = messageList.isNearBottom
+                    }
                 }
 
                 delegate: Item {
                     width: messageList.width - 60
-                    height: bubble.height
+                    height: bubble.height + (actionRow.visible ? 28 : 0)
 
-                    // --- 3.2.1: Clasificación del Tipo de Mensaje ---
-                    readonly property bool isUser: modelData.startsWith("Tú:")
-                    readonly property bool isTool: modelData.startsWith("Tool:")
-                    readonly property bool isSystem: modelData.startsWith("Sistema:")
-                    readonly property bool isThinking: modelData.startsWith("Agente: ") && modelData.endsWith("...")
+                    readonly property string msgText: model.messageText
+                    readonly property bool isUser: msgText.startsWith("Tú:")
+                    readonly property bool isTool: msgText.startsWith("Tool:")
+                    readonly property bool isSystem: msgText.startsWith("Sistema:")
+                    readonly property bool isThinking: msgText.startsWith("Agente: ") && msgText.endsWith("...")
                     readonly property bool isMarkdown: !isUser && !isSystem && !isThinking && !isTool
 
-                    // --- 3.2.2: Perfil de Avatar (Usuario a la derecha / IA a la izquierda) ---
+                    // --- 3.2.2: Perfil de Avatar ---
                     Rectangle {
                         id: avatar
                         visible: !isTool
@@ -307,7 +350,7 @@ Item {
                         }
                     }
 
-                    // --- 3.2.3: Contenedor de Burbuja / Traza de Actividad ---
+                    // --- 3.2.3: Burbuja ---
                     Rectangle {
                         id: bubble
                         readonly property real maxBubbleWidth: parent.width * 0.85
@@ -333,10 +376,9 @@ Item {
                                : (isTool ? theme.bgSidebar : (isThinking ? theme.bgSidebar : theme.bgSurface))
                         border.color: isUser
                                       ? theme.userBubbleColor
-                                      : (isSystem ? "#f38ba8" : (isTool ? theme.borderColor : theme.borderColor))
+                                      : (isSystem ? "#f38ba8" : theme.borderColor)
                         border.width: isUser ? 0 : 1
 
-                        // --- 3.2.4: Vista de Estado / Monólogo Interno / Paso de Herramienta ---
                         RowLayout {
                             id: statusRow
                             visible: isSystem || isThinking || isTool
@@ -345,7 +387,6 @@ Item {
                             width: Math.min(bubble.maxBubbleWidth - 24, statusText.implicitWidth + 26)
                             spacing: 8
 
-                            // Indicador visual de actividad (Punto verde en pasos completados / Icono en pensamiento)
                             Rectangle {
                                 visible: isTool
                                 width: 6; height: 6; radius: 3
@@ -364,7 +405,7 @@ Item {
                             Text {
                                 id: statusText
                                 Layout.fillWidth: true
-                                text: modelData.replace("Sistema: ", "").replace("Agente: ", "").replace("Tool: ", "")
+                                text: msgText.replace("Sistema: ", "").replace("Agente: ", "").replace("Tool: ", "")
                                 color: isTool ? theme.textSecondary : (isThinking ? theme.textPrimary : "#f38ba8")
                                 font.family: isTool ? theme.monoFontFamily : theme.fontFamily
                                 font.italic: isThinking
@@ -373,13 +414,12 @@ Item {
                             }
                         }
 
-                        // --- 3.2.5: Texto del Mensaje del Usuario ---
                         Text {
                             id: userText
                             visible: isUser
                             x: 14; y: 12
                             width: parent.width - 28
-                            text: modelData.replace("Tú: ", "")
+                            text: msgText.replace("Tú: ", "")
                             color: "#11111b"
                             font.family: theme.fontFamily
                             font.pixelSize: theme.baseFontSize
@@ -388,15 +428,115 @@ Item {
                             lineHeight: 1.25
                         }
 
-                        // --- 3.2.6: Renderizador C++ Markdown para Respuestas del Agente ---
                         MarkdownView {
                             id: markdownView
                             visible: isMarkdown
                             x: 14; y: 14
                             maxAvailableWidth: bubble.maxBubbleWidth - 28
                             width: bubble.width - 28
-                            markdownText: isMarkdown ? modelData.replace("Agente: ", "") : ""
+                            markdownText: isMarkdown ? msgText.replace("Agente: ", "") : ""
                         }
+                    }
+
+                    // --- 3.2.7: Barra de Acciones (Copiar / Regenerar) ---
+                    RowLayout {
+                        id: actionRow
+                        visible: isMarkdown && !chatVM.isGenerating
+                        anchors.top: bubble.bottom
+                        anchors.topMargin: 4
+                        anchors.left: bubble.left
+                        spacing: 12
+
+                        Rectangle {
+                            width: copyRespRow.implicitWidth + 14
+                            height: 22
+                            radius: 5
+                            color: copyRespMouse.containsMouse ? theme.bgSurface : "transparent"
+
+                            RowLayout {
+                                id: copyRespRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                Icon { iconName: "copy"; iconColor: theme.textSecondary; iconSize: 11 }
+                                Text {
+                                    text: "Copiar"
+                                    color: theme.textSecondary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: 11
+                                }
+                            }
+                            MouseArea {
+                                id: copyRespMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: chatVM.copyMessageToClipboard(msgText)
+                            }
+                        }
+
+                        Rectangle {
+                            visible: index === messageList.count - 1
+                            width: retryRow.implicitWidth + 14
+                            height: 22
+                            radius: 5
+                            color: retryMouse.containsMouse ? theme.bgSurface : "transparent"
+
+                            RowLayout {
+                                id: retryRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                Icon { iconName: "refresh"; iconColor: theme.accentColor; iconSize: 11 }
+                                Text {
+                                    text: "Regenerar"
+                                    color: theme.accentColor
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: 11
+                                }
+                            }
+                            MouseArea {
+                                id: retryMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: chatVM.regenerateLastResponse()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 3.3: Botón Flotante "Volver abajo" ---
+            Rectangle {
+                id: scrollToBottomBtn
+                visible: messageList.count > 0 && !messageList.isNearBottom
+                width: 38
+                height: 38
+                radius: 19
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 16
+                anchors.horizontalCenter: parent.horizontalCenter
+                z: 10
+
+                color: scrollBtnMouse.containsMouse ? theme.accentColor : theme.bgSidebar
+                border.color: theme.accentColor
+                border.width: 1
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Icon {
+                    anchors.centerIn: parent
+                    iconName: "chevron-down"
+                    iconColor: scrollBtnMouse.containsMouse ? "#11111b" : theme.textPrimary
+                    iconSize: 16
+                }
+
+                MouseArea {
+                    id: scrollBtnMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        messageList.autoScroll = true
+                        messageList.scrollToBottom()
                     }
                 }
             }

@@ -20,6 +20,7 @@
 #include "viewmodels/ThemeManager.h"
 #include "viewmodels/IconImageProvider.h"
 #include "viewmodels/BackendFacade.h"
+#include "viewmodels/UpdateViewModel.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -46,11 +47,13 @@ int main(int argc, char *argv[])
     McpViewModel       mcpVM(&agentEngine);
     TelemetryViewModel telemetryVM;
     ThemeManager       themeManager;
+    UpdateViewModel    updateVM;
     BackendFacade      backendFacade(&engineVM, &chatVM, &mcpVM, &telemetryVM);
 
     QObject::connect(&mcpVM, &McpViewModel::mcpError,
-                        &chatVM, &ChatViewModel::appendSystemMessage);
+                     &chatVM, &ChatViewModel::appendSystemMessage);
 
+    // --- SECCIÓN 4: REGISTRO EN EL CONTEXTO QML ---
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconImageProvider());
 
@@ -61,6 +64,10 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("mcpVM",       &mcpVM);
     ctx->setContextProperty("telemetryVM", &telemetryVM);
     ctx->setContextProperty("theme",       &themeManager);
+    ctx->setContextProperty("updateVM",    &updateVM);
+
+    // Comprobación silenciosa de actualizaciones en GitHub al iniciar
+    updateVM.checkForUpdates();
 
     // --- SECCIÓN 5: CARGA DE LA INTERFAZ PRINCIPAL ---
     engine.addImportPath(":/qt/qml/");

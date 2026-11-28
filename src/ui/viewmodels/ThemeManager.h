@@ -31,7 +31,9 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY themeChanged)
     Q_PROPERTY(QString monoFontFamily READ monoFontFamily WRITE setMonoFontFamily NOTIFY themeChanged)
     Q_PROPERTY(int baseFontSize READ baseFontSize WRITE setBaseFontSize NOTIFY themeChanged)
+    Q_PROPERTY(QStringList systemFonts READ availableFonts CONSTANT)
     Q_PROPERTY(QStringList availableFonts READ availableFonts CONSTANT)
+    Q_PROPERTY(QStringList monoFonts READ availableMonoFonts CONSTANT)
     Q_PROPERTY(QStringList availableMonoFonts READ availableMonoFonts CONSTANT)
 
 public:

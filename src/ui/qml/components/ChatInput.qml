@@ -1,6 +1,6 @@
 // ============================================================================
 // ARCHIVO: src/ui/qml/components/ChatInput.qml
-// VIEWMODEL ASOCIADO: chatVM (ChatViewModel)
+// VIEWMODEL ASOCIADO: chatVM (ChatViewModel) y engineVM (EngineViewModel)
 // ============================================================================
 import QtQuick
 import QtQuick.Controls
@@ -64,9 +64,12 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: Math.min(Math.max(50, inputScroll.contentHeight + 20), 160)
             color: theme.bgSidebar
-            border.color: messageInput.activeFocus ? theme.accentColor : theme.borderColor
+            border.color: engineVM.isLoadingModel
+                          ? "#f9e2af"
+                          : (messageInput.activeFocus ? theme.accentColor : theme.borderColor)
             border.width: 1
             radius: 12
+            opacity: engineVM.isLoadingModel ? 0.75 : 1.0
             Behavior on border.color { ColorAnimation { duration: 120 } }
 
             RowLayout {
@@ -79,7 +82,7 @@ Rectangle {
                     Layout.preferredWidth: 34
                     Layout.preferredHeight: 34
                     radius: 8
-                    color: attachMouse.containsMouse ? theme.bgSurface : "transparent"
+                    color: attachMouse.containsMouse && !engineVM.isLoadingModel ? theme.bgSurface : "transparent"
 
                     Icon {
                         anchors.centerIn: parent
@@ -91,6 +94,7 @@ Rectangle {
                     MouseArea {
                         id: attachMouse
                         anchors.fill: parent
+                        enabled: !engineVM.isLoadingModel
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: attachDialog.open()
@@ -105,8 +109,11 @@ Rectangle {
 
                     TextArea {
                         id: messageInput
-                        placeholderText: "Escribe un mensaje o pega código... (Enter para enviar, Shift+Enter nueva línea)"
-                        placeholderTextColor: theme.textSecondary
+                        enabled: !engineVM.isLoadingModel
+                        placeholderText: engineVM.isLoadingModel
+                                         ? "Cargando modelo en VRAM, espera un momento..."
+                                         : "Escribe un mensaje o pega código... (Enter para enviar, Shift+Enter nueva línea)"
+                        placeholderTextColor: engineVM.isLoadingModel ? "#f9e2af" : theme.textSecondary
                         color: theme.textPrimary
                         font.family: theme.fontFamily
                         font.pixelSize: 13
@@ -131,7 +138,9 @@ Rectangle {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     radius: 8
-                    readonly property bool canSend: (messageInput.text.trim().length > 0 || chatVM.attachedFileName !== "") && !chatVM.isGenerating
+                    readonly property bool canSend: !engineVM.isLoadingModel
+                                                    && (messageInput.text.trim().length > 0 || chatVM.attachedFileName !== "")
+                                                    && !chatVM.isGenerating
                     color: chatVM.isGenerating
                            ? "#f38ba8"
                            : (canSend ? theme.accentColor : theme.bgSurface)
@@ -171,7 +180,7 @@ Rectangle {
     }
 
     function submit() {
-        if (chatVM.isGenerating) return
+        if (chatVM.isGenerating || engineVM.isLoadingModel) return
         const txt = messageInput.text
         if (txt.trim() === "" && chatVM.attachedFileName === "") return
         messageInput.text = ""

@@ -1,8 +1,7 @@
 // ============================================================================
 // ARCHIVO: src/ui/viewmodels/BackendFacade.h
 // PATRÓN FACADE (MVVM): Expone los 4 ViewModels modulares bajo el contexto
-// "backend" para que todas las vistas QML funcionen sin errores de enlace,
-// manteniendo toda la lógica desacoplada en sus propios archivos.
+// "backend" para que todas las vistas QML funcionen sin errores de enlace.
 // ============================================================================
 #pragma once
 
@@ -25,6 +24,7 @@ class BackendFacade : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY inferenceParamsChanged)
     Q_PROPERTY(double topP READ topP WRITE setTopP NOTIFY inferenceParamsChanged)
     Q_PROPERTY(int gpuLayers READ gpuLayers WRITE setGpuLayers NOTIFY inferenceParamsChanged)
+    Q_PROPERTY(bool isLoadingModel READ isLoadingModel NOTIFY isLoadingModelChanged)
     Q_PROPERTY(EngineManager* engineManager READ engineManager CONSTANT)
 
     // --- Delegación a ChatViewModel ---
@@ -62,6 +62,7 @@ public:
         connect(m_engine, &EngineViewModel::localModelsChanged,     this, &BackendFacade::localModelsChanged);
         connect(m_engine, &EngineViewModel::maxContextChanged,      this, &BackendFacade::maxContextChanged);
         connect(m_engine, &EngineViewModel::inferenceParamsChanged, this, &BackendFacade::inferenceParamsChanged);
+        connect(m_engine, &EngineViewModel::isLoadingModelChanged,  this, &BackendFacade::isLoadingModelChanged);
 
         connect(m_chat, &ChatViewModel::chatMessagesChanged,  this, &BackendFacade::chatMessagesChanged);
         connect(m_chat, &ChatViewModel::isGeneratingChanged,  this, &BackendFacade::isGeneratingChanged);
@@ -75,7 +76,6 @@ public:
         connect(m_telemetry, &TelemetryViewModel::telemetryChanged, this, &BackendFacade::telemetryChanged);
     }
 
-    // --- Getters & Setters delegados ---
     QStringList availableEngines() const { return {QStringLiteral("llama.cpp"), QStringLiteral("Ollama"), QStringLiteral("LM Studio")}; }
     QString currentEngine() const        { return m_engine->currentEngine(); }
     QString enginePath() const           { return m_engine->enginePath(); }
@@ -85,6 +85,7 @@ public:
     double temperature() const           { return m_engine->temperature(); }
     double topP() const                  { return m_engine->topP(); }
     int gpuLayers() const                { return m_engine->gpuLayers(); }
+    bool isLoadingModel() const          { return m_engine->isLoadingModel(); }
     EngineManager* engineManager() const { return m_engine->processManager(); }
 
     void setCurrentEngine(const QString &e) { m_engine->setCurrentEngine(e); }
@@ -94,27 +95,28 @@ public:
     void setTopP(double p)                  { m_engine->setTopP(p); }
     void setGpuLayers(int l)                { m_engine->setGpuLayers(l); }
 
-    QStringList chatMessages() const     { return m_chat->chatMessages(); }
-    bool isGenerating() const            { return m_chat->isGenerating(); }
-    int usedTokens() const               { return m_chat->usedTokens(); }
-    QString attachedFileName() const     { return m_chat->attachedFileName(); }
-    QString workspacePath() const        { return m_chat->workspacePath(); }
+    QStringList chatMessages() const        { return m_chat->chatMessages(); }
+    bool isGenerating() const               { return m_chat->isGenerating(); }
+    int usedTokens() const                  { return m_chat->usedTokens(); }
+    QString attachedFileName() const        { return m_chat->attachedFileName(); }
+    QString workspacePath() const           { return m_chat->workspacePath(); }
     void setWorkspacePath(const QString &p) { m_chat->setWorkspacePath(p); }
 
-    QVariantList activeTools() const     { return m_mcp->activeTools(); }
-    QVariantList mcpServers() const      { return m_mcp->mcpServers(); }
+    QVariantList activeTools() const        { return m_mcp->activeTools(); }
+    QVariantList mcpServers() const         { return m_mcp->mcpServers(); }
 
-    QString cpuUsage() const             { return m_telemetry->cpuUsage(); }
-    QString ramUsage() const             { return m_telemetry->ramUsage(); }
-    QString vramUsage() const            { return m_telemetry->vramUsage(); }
-    QString appMemory() const            { return m_telemetry->appMemory(); }
+    QString cpuUsage() const                { return m_telemetry->cpuUsage(); }
+    QString ramUsage() const                { return m_telemetry->ramUsage(); }
+    QString vramUsage() const               { return m_telemetry->vramUsage(); }
+    QString appMemory() const               { return m_telemetry->appMemory(); }
 
-    // --- Invocables delegados ---
-    Q_INVOKABLE void sendMessage(const QString &text) { m_chat->sendMessage(text); }
-    Q_INVOKABLE void stopGeneration()                 { m_chat->stopGeneration(); }
-    Q_INVOKABLE void clearChat()                      { m_chat->clearChat(); }
-    Q_INVOKABLE void attachFile(const QString &path)  { m_chat->attachFile(path); }
-    Q_INVOKABLE void clearAttachment()                { m_chat->clearAttachment(); }
+    Q_INVOKABLE void sendMessage(const QString &text)              { m_chat->sendMessage(text); }
+    Q_INVOKABLE void regenerateLastResponse()                      { m_chat->regenerateLastResponse(); }
+    Q_INVOKABLE void copyMessageToClipboard(const QString &rawMsg) { m_chat->copyMessageToClipboard(rawMsg); }
+    Q_INVOKABLE void stopGeneration()                              { m_chat->stopGeneration(); }
+    Q_INVOKABLE void clearChat()                                   { m_chat->clearChat(); }
+    Q_INVOKABLE void attachFile(const QString &path)               { m_chat->attachFile(path); }
+    Q_INVOKABLE void clearAttachment()                             { m_chat->clearAttachment(); }
 
     Q_INVOKABLE void loadModel(const QString &alias, const QString &path) { m_engine->loadModel(alias, path); }
     Q_INVOKABLE void addModel(const QString &path, const QString &alias)  { m_engine->addModel(path, alias); }
@@ -131,6 +133,7 @@ signals:
     void localModelsChanged();
     void maxContextChanged();
     void inferenceParamsChanged();
+    void isLoadingModelChanged();
     void chatMessagesChanged();
     void isGeneratingChanged();
     void tokensChanged();

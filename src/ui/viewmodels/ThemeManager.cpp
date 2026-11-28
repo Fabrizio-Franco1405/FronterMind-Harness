@@ -4,6 +4,7 @@
 #include "ThemeManager.h"
 #include <QSettings>
 #include <QtGlobal>
+#include <QFontDatabase>
 
 ThemeManager::ThemeManager(QObject *parent)
     : QObject(parent)
@@ -22,25 +23,29 @@ QStringList ThemeManager::availableThemes() const {
 }
 
 QStringList ThemeManager::availableFonts() const {
-    return {
-        QStringLiteral("Inter"),
-        QStringLiteral("Roboto"),
-        QStringLiteral("Noto Sans"),
-        QStringLiteral("Segoe UI"),
-        QStringLiteral("Ubuntu"),
-        QStringLiteral("Sans Serif")
-    };
+    QStringList families = QFontDatabase::families();
+    if (families.isEmpty()) {
+        return {QStringLiteral("Inter"), QStringLiteral("Roboto"), QStringLiteral("Noto Sans"), QStringLiteral("Sans Serif")};
+    }
+    return families;
 }
 
 QStringList ThemeManager::availableMonoFonts() const {
-    return {
-        QStringLiteral("JetBrains Mono"),
-        QStringLiteral("Fira Code"),
-        QStringLiteral("Cascadia Code"),
-        QStringLiteral("Source Code Pro"),
-        QStringLiteral("Consolas"),
-        QStringLiteral("Monospace")
-    };
+    QStringList monoList;
+    const QStringList allFamilies = QFontDatabase::families();
+    for (const QString &f : allFamilies) {
+        if (QFontDatabase::isFixedPitch(f) ||
+            f.contains("Mono", Qt::CaseInsensitive) ||
+            f.contains("Code", Qt::CaseInsensitive) ||
+            f.contains("Consolas", Qt::CaseInsensitive) ||
+            f.contains("Terminal", Qt::CaseInsensitive)) {
+            monoList.append(f);
+        }
+    }
+    if (monoList.isEmpty()) {
+        return {QStringLiteral("JetBrains Mono"), QStringLiteral("Fira Code"), QStringLiteral("Monospace")};
+    }
+    return monoList;
 }
 
 void ThemeManager::applyPaletteForTheme(const QString &themeName) {

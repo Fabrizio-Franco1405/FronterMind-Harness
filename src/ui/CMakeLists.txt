@@ -20,6 +20,9 @@ target_sources(FrontUI PRIVATE
     viewmodels/ThemeManager.h
     viewmodels/IconImageProvider.cpp
     viewmodels/IconImageProvider.h
+    viewmodels/UpdateViewModel.cpp
+    viewmodels/UpdateViewModel.h
+    viewmodels/ChatMessageModel.h
 )
 
 # --- SECCIÓN 2: MÓDULO QML (VISTAS Y COMPONENTES) ---

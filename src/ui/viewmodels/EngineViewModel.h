@@ -1,13 +1,16 @@
 // ============================================================================
 // ARCHIVO: src/ui/viewmodels/EngineViewModel.h
-// RESPONSABILIDAD ÚNICA (SRP): Gestión del motor de inferencia (llama.cpp,
-// Ollama, LM Studio), biblioteca de modelos GGUF y parámetros (Temp, TopP, -ngl).
+// RESPONSABILIDAD ÚNICA (SRP): Gestión agnóstica del motor de inferencia,
+// biblioteca de modelos GGUF, parámetros (Temp, TopP, -ngl) y sondeo de
+// salud (/health) para carga en caliente.
 // ============================================================================
 #pragma once
 
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QNetworkAccessManager>
+#include <QTimer>
 #include "agent/AgentEngine.h"
 #include "llm/EngineManager.h"
 
@@ -22,6 +25,8 @@ class EngineViewModel : public QObject {
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY inferenceParamsChanged)
     Q_PROPERTY(double topP READ topP WRITE setTopP NOTIFY inferenceParamsChanged)
     Q_PROPERTY(int gpuLayers READ gpuLayers WRITE setGpuLayers NOTIFY inferenceParamsChanged)
+    Q_PROPERTY(bool isLoadingModel READ isLoadingModel NOTIFY isLoadingModelChanged)
+    Q_PROPERTY(bool isManagedProcess READ isManagedProcess NOTIFY enginePathChanged)
     Q_PROPERTY(EngineManager* processManager READ processManager CONSTANT)
 
 public:
@@ -35,6 +40,8 @@ public:
     double temperature() const { return m_temperature; }
     double topP() const { return m_topP; }
     int gpuLayers() const { return m_gpuLayers; }
+    bool isLoadingModel() const { return m_isLoadingModel; }
+    bool isManagedProcess() const;
     EngineManager* processManager() const { return m_engineManager; }
 
     void setCurrentEngine(const QString &engine);
@@ -56,22 +63,34 @@ signals:
     void localModelsChanged();
     void maxContextChanged();
     void inferenceParamsChanged();
+    void isLoadingModelChanged();
 
 private:
     void loadSettings();
     void saveSettings() const;
     void syncServerUrl();
 
+    void setIsLoadingModel(bool loading);
+    void startHealthPolling();
+    void stopHealthPolling();
+    void checkServerHealth();
+
     AgentEngine *m_agentEngine = nullptr;
     EngineManager *m_engineManager = nullptr;
+    QNetworkAccessManager *m_healthNet = nullptr;
+    QTimer *m_healthTimer = nullptr;
 
     QString m_currentEngine = QStringLiteral("llama.cpp");
     QString m_enginePath;
     QString m_currentModel = QStringLiteral("Ninguno");
+    QString m_pendingModelPath;
     QVariantList m_localModels;
 
     int m_maxContext = 4096;
     double m_temperature = 0.4;
     double m_topP = 0.95;
     int m_gpuLayers = 99;
+
+    bool m_isLoadingModel = false;
+    int m_healthAttempts = 0;
 };
