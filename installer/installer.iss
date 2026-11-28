@@ -1,13 +1,13 @@
 [Setup]
 AppName=FronterMind Harness
-AppVersion=0.1.0
+AppVersion=0.3.0
 AppPublisher=Fabrizio Franco
 DefaultDirName={autopf}\FronterMind
 DefaultGroupName=FronterMind
 SetupIconFile=assets\icons\frontermind-icon_negative@256x256.ico
 UninstallDisplayIcon={app}\FronterMind.exe
 OutputDir=.
-OutputBaseFilename=FronterMind-Setup-v0.1.0-win64
+OutputBaseFilename=FronterMind-Setup-v0.3.0-win64
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern

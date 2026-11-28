@@ -4,7 +4,7 @@ if(UNIX AND NOT APPLE)
     set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "f35a9ac6-8463-4d38-8eec-5d6008153e7d")
 endif()
 
-project(FronterMind-Harness VERSION 0.2.0 LANGUAGES CXX)
+project(FronterMind-Harness VERSION 0.3.0 LANGUAGES CXX)
 
 # 1. Cargar librerías externas ANTES de activar CMAKE_CXX_MODULE_STD
 include(FetchContent)
@@ -70,7 +70,7 @@ set(CPACK_PACKAGE_NAME "frontermind-harness")
 set(CPACK_PACKAGE_VENDOR "Fabrizio Franco")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "FronterMind - Local AI Agent Harness en C++23 y Qt6")
 set(CPACK_PACKAGE_VERSION_MAJOR "0")
-set(CPACK_PACKAGE_VERSION_MINOR "1")
+set(CPACK_PACKAGE_VERSION_MINOR "3")
 set(CPACK_PACKAGE_VERSION_PATCH "0")
 set(CPACK_PACKAGE_CONTACT "fabrizio@frontermind.local")
 set(CPACK_PACKAGING_INSTALL_PREFIX "/")

@@ -1,10 +1,75 @@
+# ============================================================================
+# Compilación y CMake
+# ============================================================================
 build/
 build-*/
+out/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+Makefile
+*.ninja
+.ninja_deps
+.ninja_log
+
+# ============================================================================
+# Releases, Instaladores y Empaquetado (Linux / Windows)
+# ============================================================================
+releases/
+dist/
 dist-*/
 AppDir/
-.cache/
-CMakeUserPresets.json
 *.deb
+*.rpm
 *.tar.gz
+*.tar.xz
 *.AppImage
 *.zip
+*.7z
+*.exe
+*.msi
+*.msix
+*.msixbundle
+*.appx
+*.appxsym
+
+# ============================================================================
+# Cachés, Dependencias y Binarios Compilados
+# ============================================================================
+.cache/
+vcpkg_installed/
+_deps/
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dll
+*.dylib
+*.pdb
+*.ilk
+*.exp
+
+# ============================================================================
+# IDEs, Herramientas de Análisis y Sistema Operativo
+# ============================================================================
+.vs/
+.idea/
+.clangd/
+.qtc_clangd/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
