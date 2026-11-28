@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -e
 
+VERSION="v0.2.0"
+OUT_DIR="releases/Linux"
+mkdir -p "$OUT_DIR"
+
 echo "==> [1/4] Configurando y compilando Release para Linux..."
 cmake --preset linux-release
 cmake --build build-release
@@ -8,7 +12,7 @@ cmake --build build-release
 echo "==> [2/4] Generando paquetes .deb y .tar.gz con CPack..."
 cd build-release
 cpack -G "TGZ;DEB"
-cp *.deb *.tar.gz ../ 2>/dev/null || true
+cp *.deb *.tar.gz "../$OUT_DIR/" 2>/dev/null || true
 cd ..
 
 echo "==> [3/4] Preparando AppDir para AppImage..."
@@ -48,7 +52,6 @@ for dir in "$REAL_PLUGINS_DIR"/*; do
         mkdir -p "$CLEAN_PLUGINS_DIR/imageformats"
         for so in "$dir"/*.so; do
             soname=$(basename "$so")
-            # Ignorar kimg_*.so de KDE (que piden libheif.so.1 / OpenEXR)
             if [[ "$soname" != kimg_* ]]; then
                 ln -sf "$so" "$CLEAN_PLUGINS_DIR/imageformats/$soname"
             fi
@@ -72,12 +75,15 @@ EOF
 chmod +x .cache/tools/qmake-clean
 
 export QML_SOURCES_PATHS="$PWD/src/ui/qml"
-export OUTPUT="FronterMind-v0.1.0-x86_64.AppImage"
+export OUTPUT="$OUT_DIR/FronterMind-${VERSION}-x86_64.AppImage"
 export QMAKE="$PWD/.cache/tools/qmake-clean"
 export NO_STRIP=1
 export EXTRA_QT_PLUGINS="svg;iconengines"
 
 .cache/tools/linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage
 
-echo "✅ ¡Release completada con código 0! Archivos generados en la raíz:"
-ls -lh FronterMind*.AppImage frontermind*.deb frontermind*.tar.gz
+# Limpiar carpeta temporal de la raíz
+rm -rf AppDir
+
+echo "✅ ¡Release completada con código 0! Archivos generados en $OUT_DIR:"
+ls -lh "$OUT_DIR"

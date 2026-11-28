@@ -92,7 +92,7 @@ Item {
                                 var currentAlias = backend.currentModel.split(" (")[0]
                                 for (var i = 0; i < backend.localModels.length; i++) {
                                     if (backend.localModels[i].alias === currentAlias) {
-                                        backend.engineManager.startServer(backend.enginePath, backend.localModels[i].path, 99, backend.maxContext)
+                                        backend.engineManager.startServer(backend.enginePath, backend.localModels[i].path, backend.gpuLayers, backend.maxContext)
                                         break
                                     }
                                 }
@@ -639,13 +639,22 @@ Item {
     Dialog {
         id: addModelDialog
         modal: true
-        anchors.centerIn: Overlay.overlay
-        width: 520
+        anchors.centerIn: parent
+        width: 480
+        implicitHeight: dialogHeader.implicitHeight + dialogContent.implicitHeight + topPadding + bottomPadding
         padding: 20
 
+        background: Rectangle {
+            color: theme.bgBase
+            radius: 10
+            border.color: theme.borderColor
+            border.width: 1
+        }
+
         header: Rectangle {
+            id: dialogHeader
             color: theme.bgSidebar
-            height: 44
+            implicitHeight: 44
             radius: 10
             Rectangle { width: parent.width; height: 10; color: theme.bgSidebar; anchors.bottom: parent.bottom }
             Rectangle { width: parent.width; height: 1; color: theme.borderColor; anchors.bottom: parent.bottom }
@@ -661,10 +670,8 @@ Item {
             }
         }
 
-        background: Rectangle { color: theme.bgBase; radius: 10; border.color: theme.borderColor; border.width: 1 }
-
-        ColumnLayout {
-            anchors.fill: parent
+        contentItem: ColumnLayout {
+            id: dialogContent
             spacing: 14
 
             Text { text: "Ruta del archivo (.gguf):"; color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: 13 }
@@ -720,7 +727,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 14
+                Layout.topMargin: 10
                 spacing: 10
 
                 Item { Layout.fillWidth: true }

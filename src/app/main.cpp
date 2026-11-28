@@ -1,13 +1,26 @@
-#include <QGuiApplication>
+// ============================================================================
+// ARCHIVO: src/app/main.cpp
+// RESPONSABILIDAD: Punto de entrada, ensamblaje MVVM (Dependency Injection)
+// e inicialización de la ventana principal.
+// ============================================================================
+#include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
-#include <QQuickWindow>
 #include <QIcon>
-#include "AppController.h"
-#include "IconImageProvider.h"
-#include "ThemeManager.h"
+#include <QWindow>
 #include <oclero/qlementine/icons/QlementineIcons.hpp>
+
+// --- SECCIÓN 1: NÚCLEO Y VIEWMODELS DE PRESENTACIÓN ---
+#include "agent/AgentEngine.h"
+#include "viewmodels/EngineViewModel.h"
+#include "viewmodels/ChatViewModel.h"
+#include "viewmodels/McpViewModel.h"
+#include "viewmodels/TelemetryViewModel.h"
+#include "viewmodels/ThemeManager.h"
+#include "viewmodels/IconImageProvider.h"
+#include "viewmodels/BackendFacade.h"
+#include "viewmodels/UpdateViewModel.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -19,23 +32,44 @@
 
 int main(int argc, char *argv[])
 {
-    // Forzar el motor de estilo unificado "Basic" antes de crear QGuiApplication
-    // Esto garantiza que Windows y Linux se vean 100% idénticos (sin menús ni botones blancos Win32)
+    // --- SECCIÓN 2: ESTILO VISUAL UNIFICADO Y APLICACIÓN NATIVA ---
     QQuickStyle::setStyle("Basic");
-
     oclero::qlementine::icons::initializeIconTheme();
-    QGuiApplication app(argc, argv);
+
+    QApplication app(argc, argv);
     app.setWindowIcon(QIcon(":/assets/logo.png"));
 
-    AppController appController;
-    ThemeManager themeManager;
+    // --- SECCIÓN 3: INSTANCIACIÓN DEL CORE Y VIEWMODELS (PATRÓN MVVM) ---
+    AgentEngine agentEngine;
 
+    EngineViewModel    engineVM(&agentEngine);
+    ChatViewModel      chatVM(&agentEngine, &engineVM);
+    McpViewModel       mcpVM(&agentEngine);
+    TelemetryViewModel telemetryVM;
+    ThemeManager       themeManager;
+    UpdateViewModel    updateVM;
+    BackendFacade      backendFacade(&engineVM, &chatVM, &mcpVM, &telemetryVM);
+
+    QObject::connect(&mcpVM, &McpViewModel::mcpError,
+                     &chatVM, &ChatViewModel::appendSystemMessage);
+
+    // --- SECCIÓN 4: REGISTRO EN EL CONTEXTO QML ---
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconImageProvider());
 
-    engine.rootContext()->setContextProperty("backend", &appController);
-    engine.rootContext()->setContextProperty("theme", &themeManager);
+    QQmlContext *ctx = engine.rootContext();
+    ctx->setContextProperty("backend",     &backendFacade);
+    ctx->setContextProperty("engineVM",    &engineVM);
+    ctx->setContextProperty("chatVM",      &chatVM);
+    ctx->setContextProperty("mcpVM",       &mcpVM);
+    ctx->setContextProperty("telemetryVM", &telemetryVM);
+    ctx->setContextProperty("theme",       &themeManager);
+    ctx->setContextProperty("updateVM",    &updateVM);
 
+    // Comprobación silenciosa de actualizaciones en GitHub al iniciar
+    updateVM.checkForUpdates();
+
+    // --- SECCIÓN 5: CARGA DE LA INTERFAZ PRINCIPAL ---
     engine.addImportPath(":/qt/qml/");
     engine.loadFromModule("FronterMind.UI", "Main");
 
@@ -43,9 +77,8 @@ int main(int argc, char *argv[])
         return -1;
 
 #ifdef _WIN32
-    // Pintar la barra de título nativa de Windows 10/11 en Modo Oscuro
-    if (auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first())) {
-        HWND hwnd = reinterpret_cast<HWND>(win->winId());
+    if (auto *window = qobject_cast<QWindow *>(engine.rootObjects().first())) {
+        HWND hwnd = reinterpret_cast<HWND>(window->winId());
         BOOL useDarkMode = TRUE;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &useDarkMode, sizeof(useDarkMode));
     }

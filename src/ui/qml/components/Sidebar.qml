@@ -1,13 +1,17 @@
+// ============================================================================
+// ARCHIVO: src/ui/qml/components/Sidebar.qml
+// VIEWMODEL ASOCIADO: engineVM (EngineViewModel) y updateVM (UpdateViewModel)
+// ============================================================================
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
-    id: sidebar
-    width: 235
+    id: root
+    Layout.preferredWidth: 230
+    Layout.fillHeight: true
     color: theme.bgSidebar
 
-    signal viewRequested(string viewName)
     property int currentIndex: 0
 
     Rectangle {
@@ -22,10 +26,11 @@ Rectangle {
         anchors.margins: 16
         spacing: 8
 
+        // --- SECCIÓN 1: IDENTIDAD DE MARCA ---
         RowLayout {
             Layout.fillWidth: true
-            Layout.bottomMargin: 18
-            spacing: 10
+            Layout.bottomMargin: 16
+            spacing: 12
 
             Rectangle {
                 width: 36; height: 36; radius: 9
@@ -44,22 +49,21 @@ Rectangle {
                 }
             }
 
-            Column {
+            ColumnLayout {
                 spacing: 1
                 Text {
                     text: "FronterMind"
                     color: theme.textPrimary
                     font.family: theme.fontFamily
-                    font.pixelSize: 17
+                    font.pixelSize: 16
                     font.bold: true
                 }
                 Text {
                     text: "LOCAL AI HARNESS"
                     color: theme.textSecondary
-                    font.family: theme.fontFamily
+                    font.family: theme.monoFontFamily
                     font.pixelSize: 9
-                    font.bold: true
-                    font.letterSpacing: 1.1
+                    font.letterSpacing: 1.2
                 }
             }
         }
@@ -67,76 +71,92 @@ Rectangle {
         Text {
             text: "ESPACIO DE TRABAJO"
             color: theme.textSecondary
-            font.family: theme.fontFamily
+            font.family: theme.monoFontFamily
             font.pixelSize: 10
             font.bold: true
-            font.letterSpacing: 0.8
             Layout.leftMargin: 6
             Layout.bottomMargin: 4
         }
 
+        // --- SECCIÓN 2: BOTONES DE NAVEGACIÓN ---
         NavButton {
             text: "Agente & Chat"
-            iconCode: "comment"
-            isActive: sidebar.currentIndex === 0
-            onClicked: sidebar.viewRequested("chat")
+            iconName: "comment"
+            isActive: root.currentIndex === 0
+            onClicked: root.currentIndex = 0
         }
 
         NavButton {
             text: "Motor & Modelos"
-            iconCode: "settings"
-            isActive: sidebar.currentIndex === 1
-            onClicked: sidebar.viewRequested("settings")
+            iconName: "settings"
+            isActive: root.currentIndex === 1
+            onClicked: root.currentIndex = 1
         }
 
         NavButton {
             text: "Herramientas & MCP"
-            iconCode: "build"
-            isActive: sidebar.currentIndex === 2
-            onClicked: sidebar.viewRequested("tools")
+            iconName: "tool"
+            isActive: root.currentIndex === 2
+            onClicked: root.currentIndex = 2
         }
 
         NavButton {
             text: "Apariencia & Temas"
-            iconCode: "paint-palette"
-            isActive: sidebar.currentIndex === 3
-            onClicked: sidebar.viewRequested("appearance")
+            iconName: "paint-palette"
+            isActive: root.currentIndex === 3
+            onClicked: root.currentIndex = 3
         }
 
         Item { Layout.fillHeight: true }
 
+        // --- SECCIÓN 3: TARJETA DE ESTADO DEL MOTOR ACTIVO ---
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 54
-            radius: 8
-            color: theme.bgDarkest
-            border.color: theme.borderColor
+            radius: 10
+            color: theme.bgBase
+            border.color: engineVM.isLoadingModel
+                          ? "#f9e2af"
+                          : ((engineVM.processManager.isRunning || !engineVM.isManagedProcess)
+                             ? "#a6e3a1"
+                             : theme.borderColor)
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: 10
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
                 spacing: 10
 
                 Rectangle {
                     width: 8; height: 8; radius: 4
-                    color: backend.engineManager.isRunning ? "#a6e3a1" : "#f38ba8"
+                    color: engineVM.isLoadingModel
+                           ? "#f9e2af"
+                           : ((engineVM.processManager.isRunning || !engineVM.isManagedProcess)
+                              ? "#a6e3a1"
+                              : "#f38ba8")
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 1
+                    spacing: 2
+
                     Text {
-                        text: backend.engineManager.isRunning ? "Servidor Activo" : "Servidor Detenido"
+                        text: engineVM.isLoadingModel
+                              ? "Cargando modelo..."
+                              : (!engineVM.isManagedProcess
+                                 ? "Modo API Externa"
+                                 : (engineVM.processManager.isRunning ? "Servidor Activo" : "Servidor Detenido"))
                         color: theme.textPrimary
                         font.family: theme.fontFamily
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         font.bold: true
                     }
+
                     Text {
-                        text: backend.currentEngine + " • 127.0.0.1:8080"
+                        text: engineVM.currentEngine
                         color: theme.textSecondary
-                        font.family: theme.fontFamily
+                        font.family: theme.monoFontFamily
                         font.pixelSize: 10
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -145,16 +165,40 @@ Rectangle {
             }
         }
 
-        RowLayout {
+        // --- SECCIÓN 4: AVISO DE NUEVA ACTUALIZACIÓN EN GITHUB ---
+        Rectangle {
+            visible: updateVM.updateAvailable
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.preferredHeight: 34
+            radius: 8
+            color: updateMouse.containsMouse ? "#b4befe" : theme.accentColor
+            Behavior on color { ColorAnimation { duration: 120 } }
+
             Text {
-                text: "v0.1.0 Alpha"
-                color: theme.textSecondary
+                anchors.centerIn: parent
+                text: "Actualizar a v" + updateVM.latestVersion
+                color: "#11111b"
                 font.family: theme.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: 12
+                font.bold: true
             }
-            Item { Layout.fillWidth: true }
+
+            MouseArea {
+                id: updateMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: updateVM.openUpdatePage()
+            }
+        }
+
+        Text {
+            text: "v" + updateVM.currentVersion + " Alpha"
+            color: theme.textSecondary
+            font.family: theme.monoFontFamily
+            font.pixelSize: 11
+            Layout.leftMargin: 4
+            Layout.topMargin: 4
         }
     }
 }
