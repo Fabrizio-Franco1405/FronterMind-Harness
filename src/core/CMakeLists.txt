@@ -19,6 +19,8 @@ qt_add_library(FrontCore STATIC
     mcp/McpClient.h
 )
 
+add_library(FronterMind::Core ALIAS FrontCore)
+
 target_include_directories(FrontCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/agent

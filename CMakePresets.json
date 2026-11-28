@@ -3,29 +3,57 @@
   "configurePresets": [
     {
       "name": "linux-debug",
-      "displayName": "Linux Debug",
+      "displayName": "Linux Debug (Desktop)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_CXX_COMPILER": "/usr/bin/clang++"
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
+        "FM_BUILD_DESKTOP": "ON",
+        "FM_BUILD_TUI": "OFF",
+        "FM_BUILD_SERVER": "OFF"
       }
     },
     {
       "name": "linux-release",
-      "displayName": "Linux Release",
+      "displayName": "Linux Release (Desktop)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-release",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_CXX_COMPILER": "/usr/bin/clang++"
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
+        "FM_BUILD_DESKTOP": "ON",
+        "FM_BUILD_TUI": "OFF",
+        "FM_BUILD_SERVER": "OFF"
+      }
+    },
+    {
+      "name": "linux-tui-debug",
+      "displayName": "Linux Debug (Solo TUI)",
+      "inherits": "linux-debug",
+      "binaryDir": "${sourceDir}/build-tui",
+      "cacheVariables": {
+        "FM_BUILD_DESKTOP": "OFF",
+        "FM_BUILD_TUI": "ON",
+        "FM_BUILD_SERVER": "OFF"
+      }
+    },
+    {
+      "name": "linux-all-release",
+      "displayName": "Linux Release (Desktop + TUI + Server)",
+      "inherits": "linux-release",
+      "binaryDir": "${sourceDir}/build-all-release",
+      "cacheVariables": {
+        "FM_BUILD_DESKTOP": "ON",
+        "FM_BUILD_TUI": "ON",
+        "FM_BUILD_SERVER": "ON"
       }
     },
     {
       "name": "windows-debug",
-      "displayName": "Windows Debug",
+      "displayName": "Windows Debug (Desktop)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-win",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
@@ -34,12 +62,15 @@
         "CMAKE_CXX_COMPILER": "C:/Program Files/LLVM/bin/clang-cl.exe",
         "CMAKE_PREFIX_PATH": "C:/Qt/6.12.0/msvc2022_64",
         "CMAKE_TOOLCHAIN_FILE": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_TARGET_TRIPLET": "x64-windows"
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "FM_BUILD_DESKTOP": "ON",
+        "FM_BUILD_TUI": "OFF",
+        "FM_BUILD_SERVER": "OFF"
       }
     },
     {
       "name": "windows-release",
-      "displayName": "Windows Release",
+      "displayName": "Windows Release (Desktop)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build-win-release",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
@@ -48,7 +79,10 @@
         "CMAKE_CXX_COMPILER": "C:/Program Files/LLVM/bin/clang-cl.exe",
         "CMAKE_PREFIX_PATH": "C:/Qt/6.12.0/msvc2022_64",
         "CMAKE_TOOLCHAIN_FILE": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/vcpkg/scripts/buildsystems/vcpkg.cmake",
-        "VCPKG_TARGET_TRIPLET": "x64-windows"
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "FM_BUILD_DESKTOP": "ON",
+        "FM_BUILD_TUI": "OFF",
+        "FM_BUILD_SERVER": "OFF"
       }
     }
   ]
