@@ -1,5 +1,8 @@
 add_executable(frontermind-cli
     main.cpp
+    core/IBackend.h
+    core/ModelStore.h
+    core/ModelStore.cpp
     core/TuiSession.h
     core/TuiSession.cpp
     core/QtBridge.h
@@ -7,6 +10,12 @@ add_executable(frontermind-cli
     ui/TuiTheme.h
     ui/TuiApp.h
     ui/TuiApp.cpp
+    ui/MarkdownRenderer.h
+    ui/MarkdownRenderer.cpp
+    ui/ChatView.h
+    ui/ChatView.cpp
+    ui/Sidebar.h
+    ui/Sidebar.cpp
 )
 
 set_target_properties(frontermind-cli PROPERTIES

@@ -18,6 +18,7 @@ public:
 
     // AÑADIDO Q_INVOKABLE AQUÍ
     Q_INVOKABLE void startServer(const QString &binaryPath, const QString &modelPath, int gpuLayers, int contextSize);
+    Q_INVOKABLE void startServerCustom(const QString &binaryPath, const QStringList &args);
     Q_INVOKABLE void stopServer();
 
 signals:

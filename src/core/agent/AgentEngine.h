@@ -42,6 +42,8 @@ public:
     // --- SECCIÓN 3: SERVIDOR, PARÁMETROS Y CAPACIDADES AGNÓSTICAS ---
     void setServerUrl(const QString &url) { m_serverUrl = url; }
     QString serverUrl() const { return m_serverUrl; }
+    void setApiKey(const QString &apiKey) { m_apiKey = apiKey.trimmed(); }
+    QString apiKey() const { return m_apiKey; }
 
     void setTemperature(double temp) { m_temperature = qBound(0.0, temp, 2.0); }
     double temperature() const { return m_temperature; }
@@ -86,6 +88,8 @@ private:
     QByteArray m_sseBuffer;
     QString m_streamedContent;
     QJsonArray m_streamedToolCalls;
+    QString m_activeModel = QStringLiteral("Local");
+    QString m_apiKey;
 
     ConversationMemory m_memory;
     ToolRegistry m_toolRegistry;

@@ -50,7 +50,10 @@ void AgentEngine::updateSystemPromptWithWorkspace() {
         "Usa la herramienta de búsqueda web siempre que el usuario pregunte por eventos recientes, lanzamientos, "
         "noticias o datos actualizados que no conozcas con certeza. "
         "Usa las herramientas de archivos o terminal cuando el usuario pida inspeccionar o modificar el proyecto. "
-        "Si el usuario solo saluda o conversa, responde normalmente sin invocar herramientas.")
+        "Si el usuario solo saluda o conversa, responde normalmente sin invocar herramientas."
+        "No crees ni modifiques archivos en disco a menos que el usuario pida explícitamente guardar o editar un archivo. "
+        "Si el usuario pide una tabla, resumen, código o explicación, respóndelo directamente en el chat."
+    )
         .arg(today, m_workspaceDir));
 }
 
@@ -173,7 +176,9 @@ void AgentEngine::stopGeneration() {
 // SECCIÓN 5: ENTRADA DE MENSAJE Y SONDEO AGNÓSTICO DE CAPACIDADES (/props)
 // ============================================================================
 void AgentEngine::sendMessage(const QString &modelName, const QString &text) {
-    Q_UNUSED(modelName);
+    if (!modelName.trimmed().isEmpty()) {
+        m_activeModel = modelName.trimmed();
+    }
     if (text.trimmed().isEmpty()) return;
 
     emit startedGenerating();
@@ -235,8 +240,12 @@ void AgentEngine::performInferenceStep(int remainingSteps) {
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
 
+    if (!m_apiKey.isEmpty()) {
+        request.setRawHeader("Authorization", QByteArray("Bearer ") + m_apiKey.toUtf8());
+    }
+
     QJsonObject rootObj;
-    rootObj["model"] = QStringLiteral("local");
+    rootObj["model"] = m_activeModel;
     rootObj["messages"] = m_memory.buildApiMessagesPayload();
     rootObj["temperature"] = m_temperature;
     rootObj["top_p"] = m_topP;

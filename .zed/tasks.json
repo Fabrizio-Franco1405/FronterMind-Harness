@@ -1,26 +1,34 @@
 [
   {
-    "label": "1. Linux: Configurar CMake",
+    "label": "1. Linux: Configurar CMake (Desktop)",
     "command": "cmake --preset linux-debug"
   },
   {
-    "label": "2. Linux: Compilar y Ejecutar",
+    "label": "2. Linux: Compilar y Ejecutar (Desktop)",
     "command": "cmake --build build && ./build/src/app/FronterMind"
   },
   {
-    "label": "3. Linux: Generar Release (.deb, .tar.gz y .AppImage)",
+    "label": "3. Linux: Configurar CMake (TUI)",
+    "command": "cmake --preset linux-tui-debug"
+  },
+  {
+    "label": "4. Linux: Compilar y Ejecutar (TUI en Kitty)",
+    "command": "cmake --build build-tui && kitty --title 'FronterMind Harness' --hold ./build-tui/src/tui/frontermind"
+  },
+  {
+    "label": "5. Linux: Generar Release (.deb, .tar.gz y .AppImage)",
     "command": "bash scripts/build-linux-release.sh"
   },
   {
-    "label": "4. Windows: Configurar CMake",
+    "label": "6. Windows: Configurar CMake",
     "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-windows.ps1 -Action configure"
   },
   {
-    "label": "5. Windows: Compilar y Ejecutar",
+    "label": "7. Windows: Compilar y Ejecutar",
     "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-windows.ps1 -Action run"
   },
   {
-    "label": "6. Windows: Generar Release (.zip e Instalador .exe)",
+    "label": "8. Windows: Generar Release (.zip e Instalador .exe)",
     "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-release.ps1"
   }
 ]

@@ -17,7 +17,7 @@ enum class MessageRole {
 
 struct ChatEntry {
     MessageRole role;
-    std::string author;     // Ej: "you", "frontermind", "read_file"
+    std::string author;
     std::string content;
     bool is_error = false;
 };
@@ -26,9 +26,23 @@ struct SessionStats {
     size_t user_messages = 0;
     size_t assistant_messages = 0;
     size_t tool_calls = 0;
-    std::string active_model = "local / auto";
+    int total_tokens = 0;
+    bool engine_running = false;
+    std::string active_model = "Sin configurar";
+    std::string server_url;
     std::string workspace;
     std::chrono::steady_clock::time_point started_at;
+    int max_context_tokens = 8192;
+};
+
+struct SlashCommandResult {
+    bool handled = false;
+    bool should_exit = false;
+    bool clear_backend_memory = false;
+    bool start_engine = false;
+    bool stop_engine = false;
+    std::string new_server_url;
+    int new_max_context = 0;
 };
 
 class TuiSession {
@@ -39,18 +53,18 @@ public:
 
     void setOnChange(NotifyCallback cb);
 
-    // Mutaciones thread-safe (pueden llamarse desde el hilo de FrontCore)
     void addMessage(MessageRole role, std::string author, std::string content, bool is_error = false);
-    void appendToLastAssistant(const std::string& token_chunk);
+    void updateLastAssistant(const std::string& full_content);
+    void updateTokens(int prompt_tokens, int completion_tokens, int total_tokens);
     void setGenerating(bool generating);
+    void setEngineRunning(bool running);
     void setActiveModel(const std::string& model_name);
+    void setServerUrl(const std::string& url);
     void clearHistory();
+    void setMaxContextTokens(int max_tokens);
 
-    // Comandos /slash: devuelve true si fue un comando manejado localmente
-    // out_should_exit se pone en true si el usuario escribió /exit o /quit
-    bool handleSlashCommand(const std::string& input, bool& out_should_exit);
+    SlashCommandResult handleSlashCommand(const std::string& input);
 
-    // Lectura segura para el renderizado FTXUI
     std::vector<ChatEntry> snapshotMessages() const;
     SessionStats snapshotStats() const;
     bool isGenerating() const;

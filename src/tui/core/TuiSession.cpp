@@ -30,15 +30,23 @@ void TuiSession::addMessage(MessageRole role, std::string author, std::string co
     notify();
 }
 
-void TuiSession::appendToLastAssistant(const std::string& token_chunk) {
+void TuiSession::updateLastAssistant(const std::string& full_content) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (messages_.empty() || messages_.back().role != MessageRole::Assistant) {
-            messages_.push_back({MessageRole::Assistant, "frontermind", token_chunk, false});
+            messages_.push_back({MessageRole::Assistant, "Frontermind", full_content, false});
             stats_.assistant_messages++;
         } else {
-            messages_.back().content += token_chunk;
+            messages_.back().content = full_content;
         }
+    }
+    notify();
+}
+
+void TuiSession::updateTokens(int /*prompt_tokens*/, int /*completion_tokens*/, int total_tokens) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stats_.total_tokens = total_tokens;
     }
     notify();
 }
@@ -59,39 +67,51 @@ void TuiSession::setActiveModel(const std::string& model_name) {
     notify();
 }
 
-void TuiSession::clearHistory() {
+void TuiSession::setServerUrl(const std::string& url) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        messages_.clear();
-        messages_.push_back({MessageRole::System, "system", "Historial limpiado.", false});
+        stats_.server_url = url;
     }
     notify();
 }
 
-bool TuiSession::handleSlashCommand(const std::string& input, bool& out_should_exit) {
-    out_should_exit = false;
-    if (input.empty() || input[0] != '/') return false;
+void TuiSession::clearHistory() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        messages_.clear();
+        stats_.total_tokens = 0;
+        messages_.push_back({MessageRole::System, "System", "Historial y memoria limpiados.", false});
+    }
+    notify();
+}
+
+SlashCommandResult TuiSession::handleSlashCommand(const std::string& input) {
+    SlashCommandResult res;
+    if (input.empty() || input[0] != '/') return res;
+    res.handled = true;
 
     if (input == "/exit" || input == "/quit" || input == "/q") {
-        out_should_exit = true;
-        return true;
+        res.should_exit = true;
+        return res;
     }
 
     if (input == "/clear") {
         clearHistory();
-        return true;
+        res.clear_backend_memory = true;
+        return res;
     }
 
     if (input == "/help") {
         addMessage(MessageRole::System, "help",
             "Comandos disponibles:\n"
             "  /help          Muestra esta ayuda\n"
-            "  /clear         Limpia el historial de pantalla\n"
-            "  /status        Muestra workspace, modelo y estadísticas\n"
-            "  /model <name>  Cambia el nombre del modelo activo\n"
+            "  /clear         Limpia historial y memoria del agente\n"
+            "  /status        Muestra workspace, endpoint, modelo y tokens\n"
+            "  /model <name>  Cambia el modelo activo\n"
+            "  /url <http..>  Cambia el endpoint de inferencia\n"
             "  /exit          Cierra la sesión y muestra el resumen\n"
-            "Atajos: [Enter] Enviar | [PgUp/PgDn] Scroll | [Ctrl+C] Salir");
-        return true;
+            "Atajos: [Enter] Enviar | [PgUp/PgDn] Scroll | [Esc] Detener | [Ctrl+C] Salir");
+        return res;
     }
 
     if (input == "/status") {
@@ -100,22 +120,54 @@ bool TuiSession::handleSlashCommand(const std::string& input, bool& out_should_e
             std::chrono::steady_clock::now() - s.started_at).count();
         addMessage(MessageRole::System, "status",
             "Workspace: " + s.workspace +
-            " | Modelo: " + s.active_model +
-            " | Mensajes: " + std::to_string(s.user_messages + s.assistant_messages) +
+            "\nEndpoint:  " + s.server_url +
+            "\nModelo:    " + s.active_model +
+            " | Tokens: " + std::to_string(s.total_tokens) +
             " | Tools: " + std::to_string(s.tool_calls) +
             " | Activo: " + std::to_string(elapsed) + "s");
-        return true;
+        return res;
     }
 
     if (input.rfind("/model ", 0) == 0 && input.size() > 7) {
         std::string new_model = input.substr(7);
         setActiveModel(new_model);
         addMessage(MessageRole::System, "system", "Modelo activo actualizado a: " + new_model);
-        return true;
+        return res;
     }
 
-    addMessage(MessageRole::System, "system", "Comando desconocido: " + input + " (usa /help)", true);
-    return true;
+    if (input.rfind("/url ", 0) == 0 && input.size() > 5) {
+        std::string new_url = input.substr(5);
+        setServerUrl(new_url);
+        res.new_server_url = new_url;
+        addMessage(MessageRole::System, "system", "Endpoint actualizado a: " + new_url);
+        return res;
+    }
+
+    if (input.rfind("/ctx ", 0) == 0 && input.size() > 5) {
+        try {
+            int val = std::stoi(input.substr(5));
+            if (val >= 512) {
+                setMaxContextTokens(val);
+                res.new_max_context = val;
+                addMessage(MessageRole::System, "System", "Límite de contexto actualizado a " + std::to_string(val) + " tokens.");
+                return res;
+            }
+        } catch (...) {}
+        addMessage(MessageRole::System, "Error", "Uso: /ctx <tokens> (ej. /ctx 16384)", true);
+        return res;
+    }
+
+    if (input == "/start") {
+        res.start_engine = true;
+        return res;
+    }
+    if (input == "/stop") {
+        res.stop_engine = true;
+        return res;
+    }
+
+    addMessage(MessageRole::System, "System", "Comando desconocido: " + input + " (usa /help)", true);
+    return res;
 }
 
 std::vector<ChatEntry> TuiSession::snapshotMessages() const {
@@ -140,6 +192,22 @@ void TuiSession::notify() {
         cb = on_change_;
     }
     if (cb) cb();
+}
+
+void TuiSession::setEngineRunning(bool running) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stats_.engine_running = running;
+    }
+    notify();
+}
+
+void TuiSession::setMaxContextTokens(int max_tokens) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        stats_.max_context_tokens = std::max(512, max_tokens);
+    }
+    notify();
 }
 
 } // namespace fm::tui

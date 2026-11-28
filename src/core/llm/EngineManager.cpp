@@ -37,6 +37,19 @@ EngineManager::~EngineManager() {
 }
 
 void EngineManager::startServer(const QString &binaryPath, const QString &modelPath, int gpuLayers, int contextSize) {
+    QStringList args;
+    args << "-m" << modelPath
+         << "-ngl" << QString::number(gpuLayers > 0 ? gpuLayers : 99)
+         << "-c" << QString::number(contextSize)
+         << "-np" << "1"
+         << "--jinja"
+         << "--host" << "127.0.0.1"
+         << "--port" << "8080";
+
+    startServerCustom(binaryPath, args);
+}
+
+void EngineManager::startServerCustom(const QString &binaryPath, const QStringList &args) {
     if (isRunning()) {
         appendLog("[Sistema] El motor ya está en ejecución.");
         return;
@@ -55,25 +68,12 @@ void EngineManager::startServer(const QString &binaryPath, const QString &modelP
     });
     #endif
 
-    // ============================================================================
-    // SECCIÓN: ARGUMENTOS DE ALTO RENDIMIENTO PARA LLAMA-SERVER (LATENCIA CERO)
-    // ============================================================================
-    QStringList args;
-    args << "-m" << modelPath
-         << "-ngl" << "99"
-         << "-c" << QString::number(contextSize)
-         << "-np" << "1"            // 1 único slot dedicado al 100% para el usuario
-         << "--jinja"               // Activa plantillas nativas de Tool Calling (Qwen3 / Llama3)
-         << "--host" << "127.0.0.1"
-         << "--port" << "8080";
-
     appendLog("[Sistema] Iniciando: " + binaryPath + " " + args.join(" "));
-
     m_process->start(binaryPath, args);
 
     if (!m_process->waitForStarted(5000)) {
         appendLog("[Error] No se pudo iniciar el proceso. Verifica la ruta del binario.");
-        emit serverError("No se pudo iniciar llama-server.");
+        emit serverError("No se pudo iniciar " + binaryPath);
         delete m_process;
         m_process = nullptr;
         return;
