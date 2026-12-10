@@ -1,0 +1,35 @@
+[windows]
+configure:
+    pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows/dev.ps1 -Action configure
+
+[windows]
+desktop:
+    pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows/dev.ps1 -Action run
+
+[windows]
+configure-tui:
+    cmake -B build-tui -G Ninja -DFM_BUILD_DESKTOP=OFF -DFM_BUILD_TUI=ON -DFM_BUILD_SERVER=OFF
+
+[windows]
+tui:
+    cmake --build build-tui --target frontermind; if ($?) { ./build-tui/src/tui/frontermind.exe }
+
+[windows]
+configure-server:
+    cmake -B build-server -G Ninja -DFM_BUILD_DESKTOP=OFF -DFM_BUILD_TUI=OFF -DFM_BUILD_SERVER=ON
+
+[windows]
+server:
+    cmake --build build-server --target frontermind-server; if ($?) { ./build-server/src/server/frontermind-server.exe }
+
+[windows]
+server-lan:
+    cmake --build build-server --target frontermind-server; if ($?) { ./build-server/src/server/frontermind-server.exe --lan --port 8080 }
+
+[windows]
+release:
+    pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build-release.ps1
+
+[windows]
+clean:
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build, build-tui, build-server, build-win, build-all-release, release, releases, web/dist, web/node_modules/.vite\n'

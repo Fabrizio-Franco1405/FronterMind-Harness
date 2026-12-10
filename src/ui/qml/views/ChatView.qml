@@ -18,7 +18,7 @@ Item {
     FolderDialog {
         id: workspaceDialog
         title: "Seleccionar carpeta del proyecto (Workspace)"
-        onAccepted: backend.setWorkspacePath(selectedFolder.toString())
+        onAccepted: backend.workspacePath = selectedFolder.toString()
     }
 
     ColumnLayout {

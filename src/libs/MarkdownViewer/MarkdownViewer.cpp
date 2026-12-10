@@ -303,12 +303,12 @@ static QString formatLatexExpression(QString expr, bool isDisplayBlock) {
     // 8. Renderizado limpio sin barras oscuras ni cambios de color (mismo estilo del chat)
     if (isDisplayBlock) {
         return QStringLiteral(
-            "<p align=\"center\" style=\"margin:12px 0; font-family:'Cambria Math','DejaVu Serif',serif; font-size:15px;\">%1</p>"
+            "<p align=\"center\" style=\"margin:12px 0; font-family:'Cambria Math','DejaVu Serif',serif; font-size:22px;\">%1</p>"
         ).arg(expr);
     }
 
     return QStringLiteral(
-        "<span style=\"font-family:'Cambria Math','DejaVu Serif',serif;\">%1</span>"
+        "<span style=\"font-family:'Cambria Math','DejaVu Serif',serif; font-size:17px;\">%1</span>"
     ).arg(expr);
 }
 
