@@ -45,7 +45,7 @@ private:
     QNetworkAccessManager *m_network = nullptr;
 
     // Ajusta estos 3 valores con tu repositorio real y tu Store Product ID
-    QString m_repoOwner     = QStringLiteral("TU_USUARIO_GITHUB");
+    QString m_repoOwner     = QStringLiteral("Fabrizio-Franco1405");
     QString m_repoName      = QStringLiteral("FronterMind-Harness");
     QString m_storeAppId    = QStringLiteral("TU_MICROSOFT_STORE_ID"); // Ej: 9NBLGGH4NNS1
 

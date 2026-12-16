@@ -53,6 +53,7 @@ _deps/
 *.pdb
 *.ilk
 *.exp
+*node_modules/
 
 # ============================================================================
 # IDEs, Herramientas de Análisis y Sistema Operativo

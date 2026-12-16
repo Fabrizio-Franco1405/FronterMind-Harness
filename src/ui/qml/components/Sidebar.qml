@@ -1,7 +1,3 @@
-// ============================================================================
-// ARCHIVO: src/ui/qml/components/Sidebar.qml
-// VIEWMODEL ASOCIADO: engineVM (EngineViewModel) y updateVM (UpdateViewModel)
-// ============================================================================
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -26,7 +22,6 @@ Rectangle {
         anchors.margins: 16
         spacing: 8
 
-        // --- SECCIÓN 1: IDENTIDAD DE MARCA ---
         RowLayout {
             Layout.fillWidth: true
             Layout.bottomMargin: 16
@@ -69,7 +64,7 @@ Rectangle {
         }
 
         Text {
-            text: "ESPACIO DE TRABAJO"
+            text: i18n.t.workspace
             color: theme.textSecondary
             font.family: theme.monoFontFamily
             font.pixelSize: 10
@@ -78,38 +73,43 @@ Rectangle {
             Layout.bottomMargin: 4
         }
 
-        // --- SECCIÓN 2: BOTONES DE NAVEGACIÓN ---
         NavButton {
-            text: "Agente & Chat"
+            text: i18n.t.navChat
             iconName: "comment"
             isActive: root.currentIndex === 0
             onClicked: root.currentIndex = 0
         }
 
         NavButton {
-            text: "Motor & Modelos"
+            text: i18n.t.navModels
             iconName: "settings"
             isActive: root.currentIndex === 1
             onClicked: root.currentIndex = 1
         }
 
         NavButton {
-            text: "Herramientas & MCP"
-            iconName: "tool"
+            text: i18n.t.navHub
+            iconName: "download"
             isActive: root.currentIndex === 2
             onClicked: root.currentIndex = 2
         }
 
         NavButton {
-            text: "Apariencia & Temas"
-            iconName: "paint-palette"
+            text: i18n.t.navTools
+            iconName: "tool"
             isActive: root.currentIndex === 3
             onClicked: root.currentIndex = 3
         }
 
+        NavButton {
+            text: i18n.t.navAppearance
+            iconName: "paint-palette"
+            isActive: root.currentIndex === 4
+            onClicked: root.currentIndex = 4
+        }
+
         Item { Layout.fillHeight: true }
 
-        // --- SECCIÓN 3: TARJETA DE ESTADO DEL MOTOR ACTIVO ---
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 54
@@ -143,10 +143,10 @@ Rectangle {
 
                     Text {
                         text: engineVM.isLoadingModel
-                              ? "Cargando modelo..."
+                              ? i18n.t.serverLoading
                               : (!engineVM.isManagedProcess
-                                 ? "Modo API Externa"
-                                 : (engineVM.processManager.isRunning ? "Servidor Activo" : "Servidor Detenido"))
+                                 ? i18n.t.serverExternal
+                                 : (engineVM.processManager.isRunning ? i18n.t.serverActive : i18n.t.serverStopped))
                         color: theme.textPrimary
                         font.family: theme.fontFamily
                         font.pixelSize: 12
@@ -165,40 +165,57 @@ Rectangle {
             }
         }
 
-        // --- SECCIÓN 4: AVISO DE NUEVA ACTUALIZACIÓN EN GITHUB ---
-        Rectangle {
-            visible: updateVM.updateAvailable
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            radius: 8
-            color: updateMouse.containsMouse ? "#b4befe" : theme.accentColor
-            Behavior on color { ColorAnimation { duration: 120 } }
+            Layout.topMargin: 4
+            spacing: 4
 
             Text {
-                anchors.centerIn: parent
-                text: "Actualizar a v" + updateVM.latestVersion
-                color: "#11111b"
-                font.family: theme.fontFamily
-                font.pixelSize: 12
-                font.bold: true
+                text: "FronterMind v" + updateVM.currentVersion
+                color: theme.textSecondary
+                font.family: theme.monoFontFamily
+                font.pixelSize: 11
+                Layout.leftMargin: 4
             }
 
-            MouseArea {
-                id: updateMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: updateVM.openUpdatePage()
-            }
-        }
+            Rectangle {
+                visible: updateVM.updateAvailable
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                radius: 8
+                color: updateMouse.containsMouse ? theme.bgSurface : theme.bgBase
+                border.color: theme.accentColor
+                border.width: 1
 
-        Text {
-            text: "v" + updateVM.currentVersion + " Alpha"
-            color: theme.textSecondary
-            font.family: theme.monoFontFamily
-            font.pixelSize: 11
-            Layout.leftMargin: 4
-            Layout.topMargin: 4
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 0
+
+                    Text {
+                        text: i18n.t.updateAvailable
+                        color: theme.accentColor
+                        font.family: theme.fontFamily
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    Text {
+                        text: i18n.t.updateVersionPrefix + updateVM.latestVersion
+                        color: theme.textSecondary
+                        font.family: theme.monoFontFamily
+                        font.pixelSize: 10
+                    }
+                }
+
+                MouseArea {
+                    id: updateMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: updateVM.openUpdatePage()
+                }
+            }
         }
     }
 }

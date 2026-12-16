@@ -69,7 +69,69 @@ Item {
                     }
                 }
 
-                // --- SECCIÓN 1: PRESETS DE TEMAS ---
+                // --- IDIOMA DE LA APLICACIÓN ---
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: langCol.implicitHeight + 32
+            radius: 10
+            color: theme.bgSidebar
+            border.color: theme.borderColor
+            border.width: 1
+
+            ColumnLayout {
+                id: langCol
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 12
+
+                Text {
+                    text: i18n.t.languageLabel
+                    color: theme.accentColor
+                    font.family: theme.fontFamily
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+
+                RowLayout {
+                    spacing: 10
+
+                    Repeater {
+                        model: [
+                            { code: "system", label: i18n.t.langSystem },
+                            { code: "es", label: i18n.t.langEs },
+                            { code: "en", label: i18n.t.langEn }
+                        ]
+
+                        Rectangle {
+                            required property var modelData
+                            implicitWidth: 120
+                            implicitHeight: 34
+                            radius: 8
+                            color: i18n.language === modelData.code ? theme.accentColor : theme.bgBase
+                            border.color: i18n.language === modelData.code ? theme.accentColor : theme.borderColor
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: i18n.language === modelData.code ? "#11111b" : theme.textPrimary
+                                font.family: theme.fontFamily
+                                font.pixelSize: 12
+                                font.bold: i18n.language === modelData.code
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: i18n.setLanguage(modelData.code)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- SECCIÓN 1: PRESETS DE TEMAS ---
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: presetCol.implicitHeight + 40
@@ -201,7 +263,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 16
 
-                            Text { text: "Fuente Monoespaciada (Código):"; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
+                            Text { text: "Fuente monoespaciada:"; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
 
                             ComboBox {
                                 id: monoFontCombo
@@ -268,7 +330,7 @@ Item {
                         spacing: 14
 
                         Text {
-                            text: "Paleta de Colores Personalizada (HEX)"
+                            text: "Paleta de colores personalizada"
                             color: theme.accentColor
                             font.family: theme.fontFamily
                             font.pixelSize: 15
