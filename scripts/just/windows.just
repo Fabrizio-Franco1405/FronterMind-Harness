@@ -32,5 +32,4 @@ release:
 
 [windows]
 clean:
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build, build-tui, build-server, build-win, build-all-release, release, releases, web/dist, web/node_modules/.vite
-
+    @('build','build-tui','build-server','build-win','build-win-release','build-all-release','dist-win','release','releases','web/dist','web/node_modules/.vite') | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force

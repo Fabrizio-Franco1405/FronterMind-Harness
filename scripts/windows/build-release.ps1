@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $version = "v0.3.0"
-$outDir = "releases\Windows"
+$outDir = "releases"
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
 Write-Host "==> [1/4] Cargando entorno de compilacion de Visual Studio (x64)..." -ForegroundColor Cyan
@@ -41,7 +41,9 @@ Write-Host "  -> Portable creado: $zipPath" -ForegroundColor Green
 Write-Host "==> [4/4] Generando instalador .exe con Inno Setup..." -ForegroundColor Cyan
 $isccPaths = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+    "C:\Program Files\Inno Setup 7\ISCC.exe",
+    "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
 )
 
 $iscc = $isccPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
