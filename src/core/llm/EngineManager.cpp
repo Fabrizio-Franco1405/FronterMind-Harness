@@ -1,3 +1,5 @@
+#include <QLocale>
+#include <QSettings>
 #include "EngineManager.h"
 #include <QCoreApplication>
 #include <QDebug>
@@ -7,6 +9,17 @@
 #include <signal.h>
 #include <unistd.h>
 #endif
+
+
+static bool fmUseEnglishLogs() {
+    QSettings s(QStringLiteral("FronterMind"), QStringLiteral("Harness"));
+    const QString lang = s.value(QStringLiteral("ui/language"), QStringLiteral("system")).toString();
+    if (lang == QStringLiteral("en")) return true;
+    if (lang == QStringLiteral("es")) return false;
+    const QStringList ui = QLocale::system().uiLanguages();
+    if (!ui.isEmpty() && ui.first().startsWith(QStringLiteral("es"), Qt::CaseInsensitive)) return false;
+    return QLocale::system().language() != QLocale::Spanish;
+}
 
 EngineManager::EngineManager(QObject *parent) : QObject(parent) {
     m_killTimer = new QTimer(this);
@@ -87,7 +100,7 @@ void EngineManager::stopServer() {
         return;
     }
 
-    appendLog("[Sistema] Deteniendo servidor (SIGTERM)...");
+    appendLog((fmUseEnglishLogs() ? QStringLiteral("[System] Stopping server (SIGTERM)...") : QStringLiteral("[Sistema] Deteniendo servidor (SIGTERM)...")));
     m_process->terminate(); // Envía SIGTERM
     m_killTimer->start();   // Inicia el temporizador de seguridad (SIGKILL)
 }

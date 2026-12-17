@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$version = "v0.2.0"
+$version = "v0.3.0"
 $outDir = "releases\Windows"
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 

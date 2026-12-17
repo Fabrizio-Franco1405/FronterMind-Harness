@@ -14,12 +14,15 @@ if ($Action -eq "configure") {
     Remove-Item -Recurse -Force build-win -ErrorAction SilentlyContinue
     cmake --preset windows-debug
     if (Test-Path "build-win\build.ninja") {
-        (Get-Content "build-win\build.ninja") -replace 'build build\.ninja: RERUN_CMAKE', 'build build.ninja.disabled: RERUN_CMAKE' | Set-Content "build-win\build.ninja"
+        (Get-Content "build-win\build.ninja") -replace "build build\.ninja: RERUN_CMAKE", "build build.ninja.disabled: RERUN_CMAKE" | Set-Content "build-win\build.ninja"
     }
 }
 elseif ($Action -eq "run") {
+    if (-not (Test-Path "build-win\build.ninja")) {
+        cmake --preset windows-debug
+    }
     if (Test-Path "build-win\build.ninja") {
-        (Get-Content "build-win\build.ninja") -replace 'build build\.ninja: RERUN_CMAKE', 'build build.ninja.disabled: RERUN_CMAKE' | Set-Content "build-win\build.ninja"
+        (Get-Content "build-win\build.ninja") -replace "build build\.ninja: RERUN_CMAKE", "build build.ninja.disabled: RERUN_CMAKE" | Set-Content "build-win\build.ninja"
     }
     ninja -C build-win
     if ($LASTEXITCODE -eq 0) {

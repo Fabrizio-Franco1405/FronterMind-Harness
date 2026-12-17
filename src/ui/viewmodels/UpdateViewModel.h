@@ -49,7 +49,7 @@ private:
     QString m_repoName      = QStringLiteral("FronterMind-Harness");
     QString m_storeAppId    = QStringLiteral("TU_MICROSOFT_STORE_ID"); // Ej: 9NBLGGH4NNS1
 
-    QString m_currentVersion = QStringLiteral("0.2.0");
+    QString m_currentVersion = QStringLiteral("0.3.0");
     QString m_latestVersion;
     QString m_releaseUrl;
     QString m_releaseNotes;

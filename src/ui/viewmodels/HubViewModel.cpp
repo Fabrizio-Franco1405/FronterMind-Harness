@@ -39,7 +39,8 @@ HubViewModel::HubViewModel(QObject *parent)
     connect(m_service, &fm::hub::HfHubService::modelDetailReady, this,
             [this](const fm::hub::HfModelDetail &detail) {
                 m_selectedModelId = detail.id;
-                m_selectedReadme = renderMarkdownHtml(detail.readmeMarkdown);
+                m_selectedReadme = detail.readmeMarkdown;
+                m_readmeBlocks = parseMarkdownBlocks(detail.readmeMarkdown);
 
                 QVariantList qlist;
                 qlist.reserve(detail.quantFiles.size());
@@ -128,6 +129,7 @@ void HubViewModel::selectModel(const QString &modelId) {
 void HubViewModel::clearSelection() {
     m_selectedModelId.clear();
     m_selectedReadme.clear();
+    m_readmeBlocks.clear();
     m_quantFiles.clear();
     m_isLoadingDetail = false;
     emit detailChanged();
@@ -187,49 +189,144 @@ QString HubViewModel::formatEta(qint64 seconds) {
 }
 
 QString HubViewModel::renderMarkdownHtml(const QString &md) {
+    return md;
+}
+
+QVariantList HubViewModel::parseMarkdownBlocks(const QString &md) {
+    QVariantList blocks;
     const QStringList lines = md.split(QLatin1Char(10));
-    QString html;
-    html.reserve(md.size() * 2);
 
     bool inCode = false;
-    bool inList = false;
-    bool inTable = false;
+    bool inUl = false;
+    bool inOl = false;
+    bool inMdTable = false;
+    bool inHtmlTable = false;
+    bool inHtmlList = false;
     bool tableHeaderDone = false;
+    QString codeLang;
     QStringList codeBuf;
+    QString htmlBuf;
 
-    auto closeList = [&]() {
-        if (inList) { html += QStringLiteral("</ul>"); inList = false; }
+    auto closeLists = [&]() {
+        if (inUl) { htmlBuf += QStringLiteral("</ul>"); inUl = false; }
+        if (inOl) { htmlBuf += QStringLiteral("</ol>"); inOl = false; }
     };
-    auto closeTable = [&]() {
-        if (inTable) { html += QStringLiteral("</table>"); inTable = false; tableHeaderDone = false; }
+
+    auto flushHtml = [&]() {
+        closeLists();
+        if (inMdTable) { htmlBuf += QStringLiteral("</table>"); inMdTable = false; tableHeaderDone = false; }
+        const QString trimmedHtml = htmlBuf.trimmed();
+        if (!trimmedHtml.isEmpty()) {
+            QVariantMap b;
+            b.insert(QStringLiteral("type"), QStringLiteral("html"));
+            b.insert(QStringLiteral("content"), trimmedHtml);
+            blocks.append(b);
+        }
+        htmlBuf.clear();
     };
+
+    auto closeMdTable = [&]() {
+        if (inMdTable) { htmlBuf += QStringLiteral("</table>"); inMdTable = false; tableHeaderDone = false; flushHtml(); }
+    };
+
+    auto dedentCode = [](const QStringList &rawLines) -> QString {
+        int minIndent = INT_MAX;
+        for (const QString &l : rawLines) {
+            if (l.trimmed().isEmpty()) continue;
+            int spaces = 0;
+            while (spaces < l.size() && l.at(spaces) == QLatin1Char(32)) ++spaces;
+            if (spaces < minIndent) minIndent = spaces;
+        }
+        if (minIndent == INT_MAX || minIndent == 0) return rawLines.join(QLatin1Char(10));
+        QStringList out;
+        out.reserve(rawLines.size());
+        for (const QString &l : rawLines) {
+            out.append(l.size() >= minIndent ? l.mid(minIndent) : l.trimmed());
+        }
+        return out.join(QLatin1Char(10));
+    };
+
     auto formatInline = [](QString s) -> QString {
-        s = s.toHtmlEscaped();
+        static const QRegularExpression stripTagsRe(
+            QStringLiteral(R"(</?(?:img|picture|source|details|summary|div|center|style|script)[^>]*>)"),
+            QRegularExpression::CaseInsensitiveOption);
+        s.remove(stripTagsRe);
+
+        static const QRegularExpression safeTagRe(
+            QStringLiteral(R"(<(/?(?:b|strong|i|em|u|s|sub|sup|code|br|ul|ol|li|a|span|table|thead|tbody|tr|th|td)(?:\s+[^>]*)?)>)"),
+            QRegularExpression::CaseInsensitiveOption);
+        QStringList savedTags;
+        QRegularExpressionMatchIterator it = safeTagRe.globalMatch(s);
+        QString out;
+        int lastPos = 0;
+        while (it.hasNext()) {
+            auto m = it.next();
+            out += s.mid(lastPos, m.capturedStart() - lastPos);
+            out += QStringLiteral("\x01TAG%1\x02").arg(savedTags.size());
+            savedTags.append(m.captured(0));
+            lastPos = m.capturedEnd();
+        }
+        out += s.mid(lastPos);
+
+        static const QRegularExpression entityRe(QStringLiteral(R"(&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);)"));
+        QStringList savedEntities;
+        QRegularExpressionMatchIterator eit = entityRe.globalMatch(out);
+        QString out2;
+        lastPos = 0;
+        while (eit.hasNext()) {
+            auto m = eit.next();
+            out2 += out.mid(lastPos, m.capturedStart() - lastPos);
+            out2 += QStringLiteral("\x01ENT%1\x02").arg(savedEntities.size());
+            savedEntities.append(m.captured(0));
+            lastPos = m.capturedEnd();
+        }
+        out2 += out.mid(lastPos);
+
+        s = out2.toHtmlEscaped();
+
         static const QRegularExpression codeRe(QStringLiteral(R"(`([^`]+)`)"));
-        s.replace(codeRe, QStringLiteral(R"(<code style="background-color:#11111b;color:#cba6f7;font-family:monospace;">\1</code>)"));
+        s.replace(codeRe, QStringLiteral(R"(<code style="background-color:#181825;color:#cba6f7;font-family:monospace;">\1</code>)"));
         static const QRegularExpression linkRe(QStringLiteral(R"(\[([^\]]+)\]\((https?://[^\)]+)\))"));
         s.replace(linkRe, QStringLiteral(R"(<a href="\2" style="color:#89b4fa;text-decoration:none;">\1</a>)"));
         static const QRegularExpression boldRe(QStringLiteral(R"(\*\*([^\*]+)\*\*)"));
         s.replace(boldRe, QStringLiteral(R"(<b>\1</b>)"));
         static const QRegularExpression italicRe(QStringLiteral(R"(\*([^\*]+)\*)"));
         s.replace(italicRe, QStringLiteral(R"(<i>\1</i>)"));
+
+        for (int i = 0; i < savedTags.size(); ++i) {
+            s.replace(QStringLiteral("\x01TAG%1\x02").arg(i), savedTags.at(i));
+        }
+        for (int i = 0; i < savedEntities.size(); ++i) {
+            s.replace(QStringLiteral("\x01ENT%1\x02").arg(i), savedEntities.at(i));
+        }
         return s;
     };
+
+    static const QRegularExpression htmlTableOpenRe(QStringLiteral(R"(<table\b[^>]*>)"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression htmlTableCloseRe(QStringLiteral(R"(</table\s*>)"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression htmlListOpenRe(QStringLiteral(R"(<(?:ul|ol)\b[^>]*>)"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression htmlListCloseRe(QStringLiteral(R"(</(?:ul|ol)\s*>)"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression olItemRe(QStringLiteral(R"(^\d+\.\s+(.+)$)"));
+    static const QRegularExpression gfmAlertRe(QStringLiteral(R"(^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]$)"), QRegularExpression::CaseInsensitiveOption);
 
     for (const QString &rawLine : lines) {
         const QString trimmed = rawLine.trimmed();
 
+        // 1. Bloques de código cercados (```)
         if (trimmed.startsWith(QStringLiteral("```"))) {
-            closeList();
-            closeTable();
             if (!inCode) {
+                flushHtml();
                 inCode = true;
+                codeLang = trimmed.mid(3).trimmed();
                 codeBuf.clear();
             } else {
-                html += QStringLiteral(R"(<pre style="background-color:#11111b;color:#cdd6f4;font-family:monospace;padding:10px;margin-top:6px;margin-bottom:10px;white-space:pre-wrap;">)")
-                     + codeBuf.join(QLatin1Char(10)).toHtmlEscaped()
-                     + QStringLiteral("</pre>");
+                QVariantMap b;
+                b.insert(QStringLiteral("type"), QStringLiteral("code"));
+                b.insert(QStringLiteral("lang"), codeLang);
+                b.insert(QStringLiteral("content"), dedentCode(codeBuf));
+                blocks.append(b);
                 inCode = false;
+                codeLang.clear();
             }
             continue;
         }
@@ -239,69 +336,165 @@ QString HubViewModel::renderMarkdownHtml(const QString &md) {
             continue;
         }
 
-        if (trimmed.isEmpty()) {
-            closeList();
-            closeTable();
+        // 2. Tablas HTML completas (<table>...</table>) sin cortar ni envolver en <p>
+        if (!inHtmlTable && htmlTableOpenRe.match(trimmed).hasMatch()) {
+            flushHtml();
+            inHtmlTable = true;
+            QString styledLine = trimmed;
+            styledLine.replace(htmlTableOpenRe, QStringLiteral(R"(<table width="100%" border="1" bordercolor="#313244" cellspacing="0" cellpadding="6" style="background-color:#181825;">)"));
+            htmlBuf += formatInline(styledLine);
+            if (htmlTableCloseRe.match(trimmed).hasMatch()) {
+                inHtmlTable = false;
+                flushHtml();
+            }
             continue;
         }
 
+        if (inHtmlTable) {
+            if (!trimmed.isEmpty()) {
+                QString cellLine = trimmed;
+                static const QRegularExpression thOpenRe(QStringLiteral(R"(<th\b[^>]*>)"), QRegularExpression::CaseInsensitiveOption);
+                cellLine.replace(thOpenRe, QStringLiteral(R"(<th align="left" style="background-color:#1e1e2e;color:#cba6f7;">)"));
+                htmlBuf += formatInline(cellLine);
+            }
+            if (htmlTableCloseRe.match(trimmed).hasMatch()) {
+                inHtmlTable = false;
+                flushHtml();
+            }
+            continue;
+        }
+
+        // 3. Listas HTML crudas (<ul>...</ul> / <ol>...</ol>) sin envolver en <p>
+        if (!inHtmlList && htmlListOpenRe.match(trimmed).hasMatch()) {
+            closeLists();
+            closeMdTable();
+            inHtmlList = true;
+            htmlBuf += formatInline(trimmed);
+            if (htmlListCloseRe.match(trimmed).hasMatch()) {
+                inHtmlList = false;
+            }
+            continue;
+        }
+
+        if (inHtmlList) {
+            if (!trimmed.isEmpty()) {
+                htmlBuf += formatInline(trimmed);
+            }
+            if (htmlListCloseRe.match(trimmed).hasMatch()) {
+                inHtmlList = false;
+            }
+            continue;
+        }
+
+        if (trimmed.isEmpty()) {
+            closeLists();
+            closeMdTable();
+            if (htmlBuf.size() > 600) flushHtml();
+            continue;
+        }
+
+        // 4. Tablas Markdown (|...|)
         if (trimmed.startsWith(QLatin1Char(124)) && trimmed.endsWith(QLatin1Char(124))) {
-            closeList();
+            closeLists();
             static const QRegularExpression sepRe(QStringLiteral(R"(^\|[\s:\-\|]+\|$)"));
             if (sepRe.match(trimmed).hasMatch()) {
                 tableHeaderDone = true;
                 continue;
             }
-            if (!inTable) {
-                html += QStringLiteral(R"(<table width="100%" border="1" bordercolor="#313244" cellspacing="0" cellpadding="6" style="margin-top:8px;margin-bottom:12px;background-color:#11111b;">)");
-                inTable = true;
+            if (!inMdTable) {
+                flushHtml();
+                htmlBuf += QStringLiteral(R"(<table width="100%" border="1" bordercolor="#313244" cellspacing="0" cellpadding="6" style="background-color:#181825;">)");
+                inMdTable = true;
                 tableHeaderDone = false;
             }
             const QStringList cells = trimmed.mid(1, trimmed.size() - 2).split(QLatin1Char(124));
-            html += QStringLiteral("<tr>");
+            htmlBuf += QStringLiteral("<tr>");
             for (const QString &c : cells) {
                 if (!tableHeaderDone) {
-                    html += QStringLiteral(R"(<th align="left" style="background-color:#181825;color:#cba6f7;">)") + formatInline(c.trimmed()) + QStringLiteral("</th>");
+                    htmlBuf += QStringLiteral(R"(<th align="left" style="background-color:#1e1e2e;color:#cba6f7;">)") + formatInline(c.trimmed()) + QStringLiteral("</th>");
                 } else {
-                    html += QStringLiteral(R"(<td style="color:#cdd6f4;">)") + formatInline(c.trimmed()) + QStringLiteral("</td>");
+                    htmlBuf += QStringLiteral(R"(<td style="color:#cdd6f4;">)") + formatInline(c.trimmed()) + QStringLiteral("</td>");
                 }
             }
-            html += QStringLiteral("</tr>");
+            htmlBuf += QStringLiteral("</tr>");
             continue;
-        } else {
-            closeTable();
+        } else if (inMdTable) {
+            closeMdTable();
         }
 
+        if (trimmed == QStringLiteral("---") || trimmed == QStringLiteral("***")) {
+            closeLists();
+            htmlBuf += QStringLiteral("<hr/>");
+            flushHtml();
+            continue;
+        }
+
+        // 5. Citas y alertas GFM (> [!NOTE], > [!TIP], etc.)
+        if (trimmed.startsWith(QStringLiteral(">"))) {
+            closeLists();
+            const QString qBody = trimmed.mid(1).trimmed();
+            const auto alertMatch = gfmAlertRe.match(qBody);
+            if (alertMatch.hasMatch()) {
+                const QString kind = alertMatch.captured(1).toUpper();
+                htmlBuf += QStringLiteral(R"(<p style="margin-left:12px;margin-bottom:4px;color:#89b4fa;font-weight:bold;">)") + kind + QStringLiteral("</p>");
+            } else if (!qBody.isEmpty()) {
+                htmlBuf += QStringLiteral(R"(<p style="margin-left:12px;color:#a6adc8;font-style:italic;margin-bottom:6px;">)") + formatInline(qBody) + QStringLiteral("</p>");
+            }
+            continue;
+        }
+
+        // 6. Encabezados
+        if (trimmed.startsWith(QStringLiteral("#### "))) {
+            flushHtml();
+            htmlBuf += QStringLiteral(R"(<h4 style="margin-top:8px;margin-bottom:4px;color:#cdd6f4;">)") + formatInline(trimmed.mid(5)) + QStringLiteral("</h4>");
+            continue;
+        }
         if (trimmed.startsWith(QStringLiteral("### "))) {
-            closeList();
-            html += QStringLiteral(R"(<h3 style="margin-top:12px;margin-bottom:4px;color:#cdd6f4;">)") + formatInline(trimmed.mid(4)) + QStringLiteral("</h3>");
+            flushHtml();
+            htmlBuf += QStringLiteral(R"(<h3 style="margin-top:10px;margin-bottom:4px;color:#cdd6f4;">)") + formatInline(trimmed.mid(4)) + QStringLiteral("</h3>");
             continue;
         }
         if (trimmed.startsWith(QStringLiteral("## "))) {
-            closeList();
-            html += QStringLiteral(R"(<h2 style="margin-top:14px;margin-bottom:6px;color:#cdd6f4;">)") + formatInline(trimmed.mid(3)) + QStringLiteral("</h2>");
+            flushHtml();
+            htmlBuf += QStringLiteral(R"(<h2 style="margin-top:12px;margin-bottom:6px;color:#cdd6f4;">)") + formatInline(trimmed.mid(3)) + QStringLiteral("</h2>");
             continue;
         }
         if (trimmed.startsWith(QStringLiteral("# "))) {
-            closeList();
-            html += QStringLiteral(R"(<h1 style="margin-top:14px;margin-bottom:6px;color:#cdd6f4;">)") + formatInline(trimmed.mid(2)) + QStringLiteral("</h1>");
+            flushHtml();
+            htmlBuf += QStringLiteral(R"(<h1 style="margin-top:12px;margin-bottom:6px;color:#cdd6f4;">)") + formatInline(trimmed.mid(2)) + QStringLiteral("</h1>");
             continue;
         }
 
+        // 7. Listas con viñetas (- / *)
         if (trimmed.startsWith(QStringLiteral("- ")) || trimmed.startsWith(QStringLiteral("* "))) {
-            if (!inList) {
-                html += QStringLiteral(R"(<ul style="margin-top:4px;margin-bottom:8px;">)");
-                inList = true;
+            if (inOl) { htmlBuf += QStringLiteral("</ol>"); inOl = false; }
+            if (!inUl) {
+                htmlBuf += QStringLiteral(R"(<ul style="margin-top:4px;margin-bottom:8px;">)");
+                inUl = true;
             }
-            html += QStringLiteral(R"(<li style="margin-bottom:3px;">)") + formatInline(trimmed.mid(2)) + QStringLiteral("</li>");
+            htmlBuf += QStringLiteral(R"(<li style="margin-bottom:4px;">)") + formatInline(trimmed.mid(2)) + QStringLiteral("</li>");
             continue;
         }
 
-        closeList();
-        html += QStringLiteral(R"(<p style="margin-top:0px;margin-bottom:8px;line-height:135%;">)") + formatInline(trimmed) + QStringLiteral("</p>");
+        // 8. Listas numeradas (1. / 2. / 4. )
+        const auto olMatch = olItemRe.match(trimmed);
+        if (olMatch.hasMatch()) {
+            if (inUl) { htmlBuf += QStringLiteral("</ul>"); inUl = false; }
+            if (!inOl) {
+                htmlBuf += QStringLiteral(R"(<ol style="margin-top:4px;margin-bottom:8px;">)");
+                inOl = true;
+            }
+            htmlBuf += QStringLiteral(R"(<li style="margin-bottom:4px;">)") + formatInline(olMatch.captured(1)) + QStringLiteral("</li>");
+            continue;
+        }
+
+        closeLists();
+        const QString formatted = formatInline(trimmed);
+        if (!formatted.trimmed().isEmpty()) {
+            htmlBuf += QStringLiteral(R"(<p style="margin-top:0px;margin-bottom:8px;line-height:140%;">)") + formatted + QStringLiteral("</p>");
+        }
     }
 
-    closeList();
-    closeTable();
-    return html;
+    flushHtml();
+    return blocks;
 }

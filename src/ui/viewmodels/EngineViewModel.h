@@ -21,6 +21,7 @@ class EngineViewModel : public QObject {
     Q_PROPERTY(QString enginePath READ enginePath WRITE setEnginePath NOTIFY enginePathChanged)
     Q_PROPERTY(QString currentModel READ currentModel NOTIFY currentModelChanged)
     Q_PROPERTY(QVariantList localModels READ localModels NOTIFY localModelsChanged)
+    Q_PROPERTY(QString modelsDir READ modelsDir NOTIFY modelsDirChanged)
     Q_PROPERTY(int maxContext READ maxContext WRITE setMaxContext NOTIFY maxContextChanged)
     Q_PROPERTY(double temperature READ temperature WRITE setTemperature NOTIFY inferenceParamsChanged)
     Q_PROPERTY(double topP READ topP WRITE setTopP NOTIFY inferenceParamsChanged)
@@ -52,8 +53,15 @@ public:
     void setGpuLayers(int layers);
 
     Q_INVOKABLE void loadModel(const QString &alias, const QString &path);
+    Q_INVOKABLE bool isValidGgufPath(const QString &path) const;
     Q_INVOKABLE void addModel(const QString &path, const QString &alias);
     Q_INVOKABLE void removeModel(int index);
+    Q_INVOKABLE void renameModel(const QString &path, const QString &newAlias);
+    Q_INVOKABLE QString modelsDir() const;
+    Q_INVOKABLE void setModelsDir(const QString &dirPath);
+    Q_INVOKABLE void browseModelsDir();
+    Q_INVOKABLE void syncAppModels();
+    Q_INVOKABLE bool uninstallAppModel(const QString &path);
     Q_INVOKABLE int autoDetectGpuLayers(const QString &vramTelemetry);
 
 signals:
@@ -61,6 +69,7 @@ signals:
     void enginePathChanged();
     void currentModelChanged();
     void localModelsChanged();
+    void modelsDirChanged();
     void maxContextChanged();
     void inferenceParamsChanged();
     void isLoadingModelChanged();

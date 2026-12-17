@@ -28,14 +28,14 @@ Item {
                     ColumnLayout {
                         spacing: 4
                         Text {
-                            text: "Apariencia y Temas"
+                            text: i18n.t.appearanceTitle
                             color: theme.textPrimary
                             font.family: theme.fontFamily
                             font.pixelSize: 26
                             font.bold: true
                         }
                         Text {
-                            text: "Personaliza la paleta de colores, el contraste y las fuentes tipográficas en tiempo real."
+                            text: i18n.t.appearanceSubtitle
                             color: theme.textSecondary
                             font.family: theme.fontFamily
                             font.pixelSize: 13
@@ -45,7 +45,7 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     Button {
-                        text: "Restaurar por defecto"
+                        text: i18n.t.appearanceReset
                         onClicked: theme.resetToDefault()
                         Layout.preferredHeight: 36
                         contentItem: Row {
@@ -53,7 +53,7 @@ Item {
                             leftPadding: 14; rightPadding: 14
                             Icon { iconName: "reset"; iconColor: theme.textPrimary; iconSize: 14; anchors.verticalCenter: parent.verticalCenter }
                             Text {
-                                text: "Restaurar por defecto"
+                                text: i18n.t.appearanceReset
                                 color: theme.textPrimary
                                 font.family: theme.fontFamily
                                 font.pixelSize: 12
@@ -147,7 +147,7 @@ Item {
                         spacing: 14
 
                         Text {
-                            text: "Temas Predefinidos"
+                            text: i18n.t.appearancePresets
                             color: theme.accentColor
                             font.family: theme.fontFamily
                             font.pixelSize: 15
@@ -224,7 +224,7 @@ Item {
                         spacing: 14
 
                         Text {
-                            text: "Tipografía y Tamaño de Letra"
+                            text: i18n.t.appearanceTypography
                             color: theme.accentColor
                             font.family: theme.fontFamily
                             font.pixelSize: 15
@@ -235,7 +235,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 16
 
-                            Text { text: "Fuente de la Interfaz:"; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
+                            Text { text: i18n.t.appearanceUiFont; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
 
                             ComboBox {
                                 id: uiFontCombo
@@ -263,7 +263,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 16
 
-                            Text { text: "Fuente monoespaciada:"; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
+                            Text { text: i18n.t.appearanceMonoFont; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
 
                             ComboBox {
                                 id: monoFontCombo
@@ -291,7 +291,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 16
 
-                            Text { text: "Tamaño base de texto:"; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
+                            Text { text: i18n.t.appearanceBaseSize; color: theme.textSecondary; font.family: theme.fontFamily; font.pixelSize: 13; Layout.preferredWidth: 180 }
 
                             Slider {
                                 id: sizeSlider
@@ -330,7 +330,7 @@ Item {
                         spacing: 14
 
                         Text {
-                            text: "Paleta de colores personalizada"
+                            text: i18n.t.appearanceCustomPalette
                             color: theme.accentColor
                             font.family: theme.fontFamily
                             font.pixelSize: 15
@@ -345,14 +345,14 @@ Item {
 
                             Repeater {
                                 model: [
-                                    { label: "Color de Acento",       prop: "accentColor",     val: theme.accentColor },
-                                    { label: "Burbuja del Usuario",   prop: "userBubbleColor", val: theme.userBubbleColor },
-                                    { label: "Fondo Principal",       prop: "bgBase",          val: theme.bgBase },
-                                    { label: "Fondo Barra Lateral",   prop: "bgSidebar",       val: theme.bgSidebar },
-                                    { label: "Superficies y Tarjetas",prop: "bgSurface",       val: theme.bgSurface },
-                                    { label: "Bordes y Divisores",    prop: "borderColor",     val: theme.borderColor },
-                                    { label: "Texto Principal",       prop: "textPrimary",     val: theme.textPrimary },
-                                    { label: "Texto Secundario",      prop: "textSecondary",   val: theme.textSecondary }
+                                    { label: i18n.t.colorAccent,       prop: "accentColor",     val: theme.accentColor },
+                                    { label: i18n.t.colorUserBubble,   prop: "userBubbleColor", val: theme.userBubbleColor },
+                                    { label: i18n.t.colorBgBase,       prop: "bgBase",          val: theme.bgBase },
+                                    { label: i18n.t.colorBgSidebar,   prop: "bgSidebar",       val: theme.bgSidebar },
+                                    { label: i18n.t.colorBgSurface,prop: "bgSurface",       val: theme.bgSurface },
+                                    { label: i18n.t.colorBorder,    prop: "borderColor",     val: theme.borderColor },
+                                    { label: i18n.t.colorTextPrimary,       prop: "textPrimary",     val: theme.textPrimary },
+                                    { label: i18n.t.colorTextSecondary,      prop: "textSecondary",   val: theme.textSecondary }
                                 ]
 
                                 delegate: RowLayout {

@@ -56,7 +56,14 @@ target_link_libraries(FrontUI
     PRIVATE
         Qt6::QmlPrivate
         Qt6::QuickDialogs2
+        Qt6::Widgets
         Qt6::Network
         qlementine-icons
         Qt6::Svg
 )
+
+add_custom_target(check_i18n ALL
+    COMMAND python3 "${CMAKE_SOURCE_DIR}/scripts/check_i18n.py"
+    COMMENT "Verificando integridad estricta de traducciones i18n (ES/EN)..."
+)
+add_dependencies(FrontUI check_i18n)

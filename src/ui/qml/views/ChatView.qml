@@ -50,7 +50,7 @@ Item {
                 ColumnLayout {
                     spacing: 4
                     Text {
-                        text: "Agente Asistente"
+                        text: i18n.t.chatHeader
                         color: theme.textPrimary
                         font.family: theme.fontFamily
                         font.pixelSize: 18
@@ -61,7 +61,7 @@ Item {
                         spacing: 10
                         Icon { iconName: "database"; iconColor: theme.accentColor; iconSize: 11 }
                         Text {
-                            text: backend.usedTokens + " / " + backend.maxContext + " tokens"
+                            text: backend.usedTokens + " / " + (backend.maxContext >= 1048576 ? "1M" : (backend.maxContext >= 1024 && backend.maxContext % 1024 === 0 ? (backend.maxContext / 1024) + "K" : backend.maxContext)) + " tokens"
                             color: theme.textSecondary
                             font.family: theme.monoFontFamily
                             font.pixelSize: 11
@@ -120,7 +120,7 @@ Item {
 
                 // --- 2.3: Selector Desplegable de Modelo GGUF Activo ---
                 Text {
-                    text: "Modelo:"
+                    text: i18n.t.chatModelLabel
                     color: theme.textSecondary
                     font.family: theme.fontFamily
                     font.pixelSize: 13
@@ -172,6 +172,49 @@ Item {
                 }
 
                 // --- 2.4: Botón para Limpiar Historial de Conversación ---
+                Rectangle {
+                    id: chatEngineToggleBtn
+                    visible: engineVM.isManagedProcess
+                    readonly property bool engineActive: engineVM.processManager.isRunning || engineVM.isLoadingModel
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 34
+                    radius: 8
+                    color: engineToggleMouse.containsMouse
+                           ? (engineActive ? "#3a1e28" : "#1e3a2f")
+                           : theme.bgSidebar
+                    border.color: engineActive ? "#f38ba8" : "#a6e3a1"
+                    border.width: 1
+
+                    Icon {
+                        anchors.centerIn: parent
+                        iconName: chatEngineToggleBtn.engineActive ? "stop" : "play"
+                        iconColor: chatEngineToggleBtn.engineActive ? "#f38ba8" : "#a6e3a1"
+                        iconSize: 14
+                    }
+
+                    MouseArea {
+                        id: engineToggleMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (chatEngineToggleBtn.engineActive) {
+                                engineVM.processManager.stopServer()
+                            } else if (engineVM.localModels.length > 0) {
+                                var chosen = engineVM.localModels[0]
+                                for (var i = 0; i < engineVM.localModels.length; ++i) {
+                                    var m = engineVM.localModels[i]
+                                    if (engineVM.currentModel.startsWith(m.alias + " (")) {
+                                        chosen = m
+                                        break
+                                    }
+                                }
+                                engineVM.loadModel(chosen.alias, chosen.path)
+                            }
+                        }
+                    }
+                }
+
                 Rectangle {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
@@ -231,7 +274,7 @@ Item {
                 }
 
                 Text {
-                    text: "¿En qué estamos trabajando hoy?"
+                    text: i18n.t.chatWelcome
                     color: theme.textPrimary
                     font.family: theme.fontFamily
                     font.pixelSize: 24
@@ -240,7 +283,7 @@ Item {
                 }
 
                 Text {
-                    text: "Proyecto activo: " + backend.workspacePath
+                    text: i18n.t.chatActiveProject + backend.workspacePath
                     color: theme.textSecondary
                     font.family: theme.monoFontFamily
                     font.pixelSize: 12
@@ -459,7 +502,7 @@ Item {
                                 spacing: 5
                                 Icon { iconName: "copy"; iconColor: theme.textSecondary; iconSize: 11 }
                                 Text {
-                                    text: "Copiar"
+                                    text: i18n.t.chatCopy
                                     color: theme.textSecondary
                                     font.family: theme.fontFamily
                                     font.pixelSize: 11
@@ -487,7 +530,7 @@ Item {
                                 spacing: 5
                                 Icon { iconName: "refresh"; iconColor: theme.accentColor; iconSize: 11 }
                                 Text {
-                                    text: "Regenerar"
+                                    text: i18n.t.chatRegenerate
                                     color: theme.accentColor
                                     font.family: theme.fontFamily
                                     font.pixelSize: 11

@@ -48,6 +48,10 @@ int main(int argc, char *argv[])
 
     QObject::connect(&mcpVM, &McpViewModel::mcpError,
                      &chatVM, &ChatViewModel::appendSystemMessage);
+    QObject::connect(&hubVM, &HubViewModel::modelInstalled,
+                     &engineVM, [&engineVM](const QString &, const QString &filename, const QString &localPath) {
+                         engineVM.syncAppModels();
+                     });
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconImageProvider());

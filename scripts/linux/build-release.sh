@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 
-VERSION="v0.2.0"
+VERSION="v0.3.0"
 OUT_DIR="releases/Linux"
 mkdir -p "$OUT_DIR"
 

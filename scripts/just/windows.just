@@ -12,7 +12,7 @@ configure-tui:
 
 [windows]
 tui:
-    cmake --build build-tui --target frontermind; if ($?) { ./build-tui/src/tui/frontermind.exe }
+    if (-not (Test-Path "build-tui/build.ninja")) { just configure-tui }; cmake --build build-tui --target frontermind; if ($?) { ./build-tui/src/tui/frontermind.exe }
 
 [windows]
 configure-server:
@@ -20,11 +20,11 @@ configure-server:
 
 [windows]
 server:
-    cmake --build build-server --target frontermind-server; if ($?) { ./build-server/src/server/frontermind-server.exe }
+    if (-not (Test-Path "build-server/build.ninja")) { just configure-server }; cmake --build build-server --target frontermind-server; if ($?) { ./build-server/src/server/frontermind-server.exe }
 
 [windows]
 server-lan:
-    cmake --build build-server --target frontermind-server; if ($?) { ./build-server/src/server/frontermind-server.exe --lan --port 8080 }
+    if (-not (Test-Path "build-server/build.ninja")) { just configure-server }; cmake --build build-server --target frontermind-server; if ($?) { ./build-server/src/server/frontermind-server.exe --lan --port 8080 }
 
 [windows]
 release:

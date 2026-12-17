@@ -4,6 +4,7 @@ configure:
 
 [linux]
 desktop:
+    if [ ! -f build/build.ninja ]; then just configure; fi
     cmake --build build && ./build/src/app/FronterMind
 
 [linux]
@@ -21,10 +22,12 @@ configure-server:
 
 [linux]
 server:
+    if [ ! -f build-server/build.ninja ]; then just configure-server; fi
     cmake --build build-server --target frontermind-server && ./build-server/src/server/frontermind-server
 
 [linux]
 server-lan:
+    if [ ! -f build-server/build.ninja ]; then just configure-server; fi
     cmake --build build-server --target frontermind-server && ./build-server/src/server/frontermind-server --lan --port 8080
 
 [linux]

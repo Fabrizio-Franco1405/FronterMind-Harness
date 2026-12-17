@@ -13,6 +13,7 @@ class HubViewModel : public QObject {
     Q_PROPERTY(bool isSearching READ isSearching NOTIFY isSearchingChanged)
     Q_PROPERTY(QString selectedModelId READ selectedModelId NOTIFY detailChanged)
     Q_PROPERTY(QString selectedReadme READ selectedReadme NOTIFY detailChanged)
+    Q_PROPERTY(QVariantList readmeBlocks READ readmeBlocks NOTIFY detailChanged)
     Q_PROPERTY(QVariantList quantFiles READ quantFiles NOTIFY detailChanged)
     Q_PROPERTY(bool isLoadingDetail READ isLoadingDetail NOTIFY isLoadingDetailChanged)
 
@@ -31,6 +32,7 @@ public:
     bool isSearching() const { return m_isSearching; }
     QString selectedModelId() const { return m_selectedModelId; }
     QString selectedReadme() const { return m_selectedReadme; }
+    QVariantList readmeBlocks() const { return m_readmeBlocks; }
     QVariantList quantFiles() const { return m_quantFiles; }
     bool isLoadingDetail() const { return m_isLoadingDetail; }
 
@@ -63,6 +65,7 @@ private:
     static QString formatBytes(qint64 bytes);
     static QString formatEta(qint64 seconds);
     static QString renderMarkdownHtml(const QString &md);
+    static QVariantList parseMarkdownBlocks(const QString &md);
 
     fm::hub::HfHubService *m_service = nullptr;
     QTimer m_debounceTimer;
@@ -74,6 +77,7 @@ private:
 
     QString m_selectedModelId;
     QString m_selectedReadme;
+    QVariantList m_readmeBlocks;
     QVariantList m_quantFiles;
     bool m_isLoadingDetail = false;
 

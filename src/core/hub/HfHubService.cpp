@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QStandardPaths>
+#include <QSettings>
 #include <QUrl>
 #include <QUrlQuery>
 #include <algorithm>
@@ -50,7 +51,6 @@ QString HfHubService::sanitizeReadme(QString md) {
 
     constexpr int maxLen = 24000;
     if (md.size() > maxLen) {
-        md = md.left(maxLen) + QStringLiteral("\n\n---\n_Ficha técnica truncada por longitud._");
     }
 
     const QString trimmed = md.trimmed();
@@ -75,8 +75,10 @@ void HfHubService::abortDetailRequests() {
 }
 
 QString HfHubService::modelsRootDir() const {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir dir(base + QStringLiteral("/models"));
+    QSettings s(QStringLiteral("FronterMind"), QStringLiteral("Harness"));
+    const QString defaultDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/models");
+    const QString configured = s.value(QStringLiteral("hub/modelsDir"), defaultDir).toString().trimmed();
+    QDir dir(configured.isEmpty() ? defaultDir : configured);
     if (!dir.exists()) dir.mkpath(QStringLiteral("."));
     return dir.absolutePath();
 }

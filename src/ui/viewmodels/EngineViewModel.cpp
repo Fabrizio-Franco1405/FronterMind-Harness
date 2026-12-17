@@ -6,6 +6,10 @@
 
 #include <QSettings>
 #include <QFileInfo>
+#include <QDir>
+#include <QDirIterator>
+#include <QStandardPaths>
+#include <QFileDialog>
 #include <QNetworkRequest>
 #include <QNetworkReply>
 #include <QRegularExpression>
@@ -36,6 +40,7 @@ EngineViewModel::EngineViewModel(AgentEngine *agentEngine, QObject *parent)
     });
 
     loadSettings();
+    syncAppModels();
     syncServerUrl();
     m_agentEngine->setMaxContextTokens(m_maxContext);
     m_agentEngine->setTemperature(m_temperature);
@@ -72,7 +77,7 @@ void EngineViewModel::setEnginePath(const QString &path) {
 }
 
 void EngineViewModel::setMaxContext(int context) {
-    const int clamped = qBound(1024, context, 131072);
+    const int clamped = qBound(1024, context, 1048576);
     if (m_maxContext == clamped) return;
     m_maxContext = clamped;
     m_agentEngine->setMaxContextTokens(m_maxContext);
@@ -129,17 +134,28 @@ void EngineViewModel::loadModel(const QString &alias, const QString &path) {
     }
 }
 
+bool EngineViewModel::isValidGgufPath(const QString &path) const {
+    const QString cleanPath = ChatUiHelper::normalizeFilePath(path);
+    if (cleanPath.isEmpty()) return false;
+    const QFileInfo fi(cleanPath);
+    return fi.exists() && fi.isFile() && cleanPath.endsWith(QStringLiteral(".gguf"), Qt::CaseInsensitive);
+}
+
 void EngineViewModel::addModel(const QString &path, const QString &alias) {
     const QString cleanPath = ChatUiHelper::normalizeFilePath(path);
-    if (cleanPath.isEmpty()) return;
+    if (!isValidGgufPath(cleanPath)) return;
 
     const QString finalAlias = alias.trimmed().isEmpty()
                                    ? QFileInfo(cleanPath).completeBaseName()
                                    : alias.trimmed();
 
+    for (const QVariant &v : m_localModels) {
+        if (v.toMap().value("path").toString() == cleanPath) return;
+    }
     QVariantMap entry;
     entry["alias"] = finalAlias;
     entry["path"] = cleanPath;
+    entry["source"] = QStringLiteral("external");
     m_localModels.append(entry);
 
     saveSettings();
@@ -148,9 +164,105 @@ void EngineViewModel::addModel(const QString &path, const QString &alias) {
 
 void EngineViewModel::removeModel(int index) {
     if (index < 0 || index >= m_localModels.size()) return;
+    if (m_localModels.at(index).toMap().value("source").toString() == QStringLiteral("app")) return;
     m_localModels.removeAt(index);
     saveSettings();
     emit localModelsChanged();
+}
+
+void EngineViewModel::renameModel(const QString &path, const QString &newAlias) {
+    const QString trimmed = newAlias.trimmed();
+    if (trimmed.isEmpty()) return;
+    for (int i = 0; i < m_localModels.size(); ++i) {
+        QVariantMap m = m_localModels.at(i).toMap();
+        if (m.value("path").toString() == path) {
+            m["alias"] = trimmed;
+            m_localModels[i] = m;
+            saveSettings();
+            emit localModelsChanged();
+            return;
+        }
+    }
+}
+
+QString EngineViewModel::modelsDir() const {
+    QSettings s(QStringLiteral("FronterMind"), QStringLiteral("Harness"));
+    const QString defaultDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/models");
+    const QString configured = s.value(QStringLiteral("hub/modelsDir"), defaultDir).toString().trimmed();
+    return configured.isEmpty() ? defaultDir : configured;
+}
+
+void EngineViewModel::browseModelsDir() {
+    const QString chosen = QFileDialog::getExistingDirectory(nullptr, QString(), modelsDir());
+    if (!chosen.isEmpty()) {
+        setModelsDir(chosen);
+    }
+}
+
+void EngineViewModel::setModelsDir(const QString &dirPath) {
+    const QString clean = ChatUiHelper::normalizeFilePath(dirPath);
+    if (clean.isEmpty() || clean == modelsDir()) return;
+    QSettings s(QStringLiteral("FronterMind"), QStringLiteral("Harness"));
+    s.setValue(QStringLiteral("hub/modelsDir"), clean);
+    emit modelsDirChanged();
+    syncAppModels();
+}
+
+void EngineViewModel::syncAppModels() {
+    const QString root = modelsDir();
+    QDir rootDir(root);
+    if (!rootDir.exists()) rootDir.mkpath(QStringLiteral("."));
+
+    // 1. Eliminar modelos de app que ya no existen en disco
+    QVariantList cleaned;
+    QHash<QString, QString> existingAliases;
+    for (const QVariant &v : m_localModels) {
+        QVariantMap m = v.toMap();
+        const QString p = m.value("path").toString();
+        const QString srcType = m.value("source", QStringLiteral("external")).toString();
+        if (srcType == QStringLiteral("app") && !QFileInfo::exists(p)) {
+            continue;
+        }
+        m["source"] = srcType;
+        existingAliases.insert(p, m.value("alias").toString());
+        cleaned.append(m);
+    }
+
+    // 2. Registrar automáticamente cualquier .gguf instalado en la carpeta de la app
+    QDirIterator it(root, QStringList{QStringLiteral("*.gguf")}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString fullPath = it.next();
+        if (!existingAliases.contains(fullPath)) {
+            QVariantMap entry;
+            entry["alias"] = QFileInfo(fullPath).fileName();
+            entry["path"] = fullPath;
+            entry["source"] = QStringLiteral("app");
+            cleaned.append(entry);
+        }
+    }
+
+    m_localModels = cleaned;
+    saveSettings();
+    emit localModelsChanged();
+}
+
+bool EngineViewModel::uninstallAppModel(const QString &path) {
+    const bool removed = QFile::remove(path);
+    QFile::remove(path + QStringLiteral(".part"));
+
+    QDir dir = QFileInfo(path).dir();
+    if (dir.isEmpty()) {
+        const QString name = dir.dirName();
+        if (dir.cdUp()) {
+            dir.rmdir(name);
+            if (dir.isEmpty()) {
+                const QString parentName = dir.dirName();
+                if (dir.cdUp()) dir.rmdir(parentName);
+            }
+        }
+    }
+    syncAppModels();
+    return removed;
 }
 
 int EngineViewModel::autoDetectGpuLayers(const QString &vramTelemetry) {

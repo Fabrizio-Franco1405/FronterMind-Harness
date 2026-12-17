@@ -526,33 +526,90 @@ Rectangle {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            implicitHeight: readmeLoader.item ? readmeLoader.item.implicitHeight + 36 : 80
+                            implicitHeight: readmeBlocksCol.implicitHeight + 36
                             radius: 10
                             color: theme.bgSidebar
                             border.color: theme.borderColor
                             border.width: 1
 
-                            Loader {
-                                id: readmeLoader
+                            ColumnLayout {
+                                id: readmeBlocksCol
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.top: parent.top
                                 anchors.margins: 18
-                                active: !hubVM.isLoadingDetail && hubVM.selectedModelId.length > 0 && hubVM.selectedReadme.length > 0
-                                sourceComponent: TextEdit {
-                                    width: readmeLoader.width
-                                    text: hubVM.selectedReadme
-                                    textFormat: TextEdit.RichText
-                                    renderType: TextEdit.NativeRendering
-                                    wrapMode: TextEdit.WordWrap
-                                    readOnly: true
-                                    selectByMouse: true
-                                    color: theme.textPrimary
-                                    selectionColor: theme.accentColor
-                                    selectedTextColor: "#11111b"
-                                    font.family: theme.fontFamily
-                                    font.pixelSize: 13
-                                    onLinkActivated: (link) => Qt.openUrlExternally(link)
+                                spacing: 10
+
+                                Repeater {
+                                    model: hubVM.readmeBlocks
+
+                                    delegate: Item {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        implicitHeight: modelData.type === "code" ? codeBox.implicitHeight : htmlBlock.implicitHeight
+
+                                        // Bloque de código nativo estilizado
+                                        Rectangle {
+                                            id: codeBox
+                                            visible: modelData.type === "code"
+                                            width: parent.width
+                                            implicitHeight: codeCol.implicitHeight + 20
+                                            radius: 8
+                                            color: theme.bgBase
+                                            border.color: theme.borderColor
+                                            border.width: 1
+
+                                            ColumnLayout {
+                                                id: codeCol
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.top: parent.top
+                                                anchors.margins: 10
+                                                spacing: 6
+
+                                                Text {
+                                                    visible: modelData.lang !== undefined && modelData.lang.length > 0
+                                                    text: modelData.lang || ""
+                                                    color: theme.accentColor
+                                                    font.family: theme.monoFontFamily
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                }
+
+                                                TextEdit {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.content || ""
+                                                    textFormat: TextEdit.PlainText
+                                                    wrapMode: TextEdit.WrapAnywhere
+                                                    readOnly: true
+                                                    selectByMouse: true
+                                                    color: theme.textPrimary
+                                                    selectionColor: theme.accentColor
+                                                    selectedTextColor: "#11111b"
+                                                    font.family: theme.monoFontFamily
+                                                    font.pixelSize: 12
+                                                }
+                                            }
+                                        }
+
+                                        // Bloque HTML ligero (evita el bug de recorte al hacer scroll)
+                                        TextEdit {
+                                            id: htmlBlock
+                                            visible: modelData.type !== "code"
+                                            width: parent.width
+                                            text: modelData.type !== "code" ? (modelData.content || "") : ""
+                                            textFormat: TextEdit.RichText
+                                            wrapMode: TextEdit.WordWrap
+                                            readOnly: true
+                                            selectByMouse: true
+                                            color: theme.textPrimary
+                                            selectionColor: theme.accentColor
+                                            selectedTextColor: "#11111b"
+                                            font.family: theme.fontFamily
+                                            font.pixelSize: 13
+                                            onLinkActivated: (link) => Qt.openUrlExternally(link)
+                                        }
+                                    }
                                 }
                             }
                         }
