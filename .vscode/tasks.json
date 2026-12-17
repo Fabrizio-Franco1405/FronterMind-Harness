@@ -1,0 +1,85 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "1. Configurar CMake (Desktop)",
+            "type": "shell",
+            "command": "just configure",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "2. Compilar y Ejecutar (Desktop)",
+            "type": "shell",
+            "command": "just desktop",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": ["$gcc", "$msCompile"]
+        },
+        {
+            "label": "3. Configurar CMake (TUI)",
+            "type": "shell",
+            "command": "just configure-tui",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "4. Compilar y Ejecutar (TUI)",
+            "type": "shell",
+            "command": "just tui",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": ["$gcc", "$msCompile"]
+        },
+        {
+            "label": "5. Configurar CMake (Server)",
+            "type": "shell",
+            "command": "just configure-server",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "6. Compilar y Ejecutar (Server Localhost)",
+            "type": "shell",
+            "command": "just server",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+            "problemMatcher": ["$gcc", "$msCompile"]
+        },
+        {
+            "label": "7. Compilar y Ejecutar (Server LAN + PIN)",
+            "type": "shell",
+            "command": "just server-lan",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+            "problemMatcher": ["$gcc", "$msCompile"]
+        },
+        {
+            "label": "8. Web: Dev Server (Vite + HMR)",
+            "type": "shell",
+            "command": "just web-dev",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "9. Web: Compilar Producción (web/dist)",
+            "type": "shell",
+            "command": "just web-build",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "10. Generar Release",
+            "type": "shell",
+            "command": "just release",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "problemMatcher": ["$gcc", "$msCompile"]
+        }
+    ]
+}

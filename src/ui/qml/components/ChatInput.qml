@@ -112,7 +112,7 @@ Rectangle {
                         enabled: !engineVM.isLoadingModel
                         placeholderText: engineVM.isLoadingModel
                                          ? "Cargando modelo en VRAM, espera un momento..."
-                                         : "Escribe un mensaje o pega código... (Enter para enviar, Shift+Enter nueva línea)"
+                                         : i18n.t.chatInputPlaceholder
                         placeholderTextColor: engineVM.isLoadingModel ? "#f9e2af" : theme.textSecondary
                         color: theme.textPrimary
                         font.family: theme.fontFamily

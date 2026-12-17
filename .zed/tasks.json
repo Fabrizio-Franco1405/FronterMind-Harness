@@ -1,26 +1,30 @@
 [
   {
-    "label": "1. Linux: Configurar CMake",
-    "command": "cmake --preset linux-debug"
+    "label": "1. Configurar CMake",
+    "command": "just configure"
   },
   {
-    "label": "2. Linux: Compilar y Ejecutar",
-    "command": "cmake --build build && ./build/src/app/FronterMind"
+    "label": "2. Ejecutar Desktop",
+    "command": "just desktop"
   },
   {
-    "label": "3. Linux: Generar Release (.deb, .tar.gz y .AppImage)",
-    "command": "bash scripts/build-linux-release.sh"
+    "label": "3. Ejecutar TUI (Kitty)",
+    "command": "just tui"
   },
   {
-    "label": "4. Windows: Configurar CMake",
-    "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-windows.ps1 -Action configure"
+    "label": "4. Ejecutar Server",
+    "command": "just server"
   },
   {
-    "label": "5. Windows: Compilar y Ejecutar",
-    "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/dev-windows.ps1 -Action run"
+    "label": "5. Web: Dev Server",
+    "command": "just web-dev"
   },
   {
-    "label": "6. Windows: Generar Release (.zip e Instalador .exe)",
-    "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-release.ps1"
+    "label": "6. Generar Release",
+    "command": "just release"
+  },
+  {
+    "label": "7. Limpiar Builds (Clean)",
+    "command": "just clean"
   }
 ]

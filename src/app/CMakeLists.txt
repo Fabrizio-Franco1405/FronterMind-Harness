@@ -9,6 +9,7 @@ qt_add_executable(FronterMind
 )
 
 target_link_libraries(FronterMind PRIVATE
+    FronterMind::Core
     FrontUI
     FrontUIplugin
     FrontMarkdownViewer

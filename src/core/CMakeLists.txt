@@ -17,7 +17,16 @@ qt_add_library(FrontCore STATIC
     tools/WebTools.h
     mcp/McpClient.cpp
     mcp/McpClient.h
+    hub/HubTypes.h
+    hub/QuantizationParser.h
+    hub/QuantizationParser.cpp
+    hub/HfSearchCache.h
+    hub/HfSearchCache.cpp
+    hub/HfHubService.h
+    hub/HfHubService.cpp
 )
+
+add_library(FronterMind::Core ALIAS FrontCore)
 
 target_include_directories(FrontCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -26,6 +35,7 @@ target_include_directories(FrontCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/context
     ${CMAKE_CURRENT_SOURCE_DIR}/tools
     ${CMAKE_CURRENT_SOURCE_DIR}/mcp
+    ${CMAKE_CURRENT_SOURCE_DIR}/hub
 )
 
 target_link_libraries(FrontCore

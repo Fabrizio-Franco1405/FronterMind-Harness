@@ -22,7 +22,7 @@ Item {
                 spacing: 20
 
                 Text {
-                    text: "Herramientas del Agente & Servidores MCP"
+                    text: i18n.t.toolsTitle
                     color: theme.textPrimary
                     font.family: theme.fontFamily
                     font.pixelSize: 26
@@ -30,7 +30,7 @@ Item {
                 }
 
                 Text {
-                    text: "Estas herramientas se inyectan automáticamente en el protocolo de llama-server (--jinja). El modelo las invoca de forma autónoma cuando lo necesita."
+                    text: i18n.t.toolsSubtitle
                     color: theme.textSecondary
                     font.family: theme.fontFamily
                     font.pixelSize: 13
@@ -54,7 +54,7 @@ Item {
                         spacing: 12
 
                         Text {
-                            text: "Conectar Servidor MCP Externo (JSON-RPC stdio)"
+                            text: i18n.t.toolsConnectTitle
                             color: theme.accentColor
                             font.family: theme.fontFamily
                             font.pixelSize: 15
@@ -69,7 +69,7 @@ Item {
                                 id: mcpNameInput
                                 Layout.preferredWidth: 180
                                 Layout.preferredHeight: 36
-                                placeholderText: "Alias (ej. GitHub / Fetch)"
+                                placeholderText: i18n.t.toolsAliasPlaceholder
                                 placeholderTextColor: "#585b70"
                                 color: theme.textPrimary
                                 background: Rectangle { color: theme.bgBase; border.color: theme.borderColor; radius: 6 }
@@ -79,7 +79,7 @@ Item {
                                 id: mcpCmdInput
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 36
-                                placeholderText: "Comando (ej. npx -y @modelcontextprotocol/server-filesystem /home/fabrizio)"
+                                placeholderText: i18n.t.toolsCmdPlaceholder
                                 placeholderTextColor: "#585b70"
                                 color: theme.textPrimary
                                 font.family: theme.monoFontFamily
@@ -87,7 +87,7 @@ Item {
                             }
 
                             Button {
-                                text: "Conectar MCP"
+                                text: i18n.t.toolsConnectBtn
                                 Layout.preferredWidth: 130
                                 Layout.preferredHeight: 36
                                 enabled: mcpNameInput.text.trim() !== "" && mcpCmdInput.text.trim() !== ""
@@ -129,7 +129,7 @@ Item {
                         spacing: 12
 
                         Text {
-                            text: "Herramientas Registradas (" + backend.activeTools.length + " activas)"
+                            text: i18n.t.toolsRegistered + " (" + backend.activeTools.length + " " + i18n.t.toolsActiveSuffix + ")"
                             color: theme.accentColor
                             font.family: theme.fontFamily
                             font.pixelSize: 15
@@ -179,7 +179,7 @@ Item {
                                                 Text {
                                                     id: badgeTxt
                                                     anchors.centerIn: parent
-                                                    text: modelData.isMcp ? "MCP SERVER" : "NATIVA C++"
+                                                    text: modelData.isMcp ? "MCP SERVER" : i18n.t.toolsNativeBadge
                                                     color: modelData.isMcp ? "#89b4fa" : "#a6e3a1"
                                                     font.pixelSize: 9
                                                     font.bold: true
@@ -188,7 +188,7 @@ Item {
                                         }
 
                                         Text {
-                                            text: modelData.description
+                                            text: i18n.t["toolDesc_" + modelData.name] ? i18n.t["toolDesc_" + modelData.name] : modelData.description
                                             color: theme.textSecondary
                                             font.pixelSize: 12
                                             elide: Text.ElideRight

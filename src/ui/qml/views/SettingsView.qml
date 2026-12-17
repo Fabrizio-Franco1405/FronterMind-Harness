@@ -31,14 +31,14 @@ Item {
                     ColumnLayout {
                         spacing: 4
                         Text {
-                            text: "Motor de Inferencia & Modelos"
+                            text: i18n.t.settingsTitle
                             color: theme.textPrimary
                             font.family: theme.fontFamily
                             font.pixelSize: 26
                             font.bold: true
                         }
                         Text {
-                            text: "Administra el servidor local, el presupuesto de contexto y tu biblioteca de modelos GGUF."
+                            text: i18n.t.settingsSubtitle
                             color: theme.textSecondary
                             font.family: theme.fontFamily
                             font.pixelSize: 13
@@ -77,7 +77,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
-                                    text: backend.engineManager.isRunning ? "Motor Activo" : "Iniciar Motor"
+                                    text: backend.engineManager.isRunning ? i18n.t.settingsEngineActive : i18n.t.settingsStartEngine
                                     color: startBtn.enabled ? "#11111b" : (backend.engineManager.isRunning ? "#a6e3a1" : "#6c7086")
                                     font.family: theme.fontFamily
                                     font.bold: true
@@ -126,7 +126,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Text {
-                                    text: "Detener Motor"
+                                    text: i18n.t.settingsStopEngine
                                     color: stopBtn.enabled ? "#11111b" : "#6c7086"
                                     font.family: theme.fontFamily
                                     font.bold: true
@@ -159,7 +159,7 @@ Item {
                             spacing: 8
                             Icon { iconName: "settings"; iconColor: theme.accentColor; iconSize: 15 }
                             Text {
-                                text: "Configuración del Backend Local"
+                                text: i18n.t.settingsBackendTitle
                                 color: theme.accentColor
                                 font.family: theme.fontFamily
                                 font.pixelSize: 15
@@ -174,7 +174,7 @@ Item {
                             columnSpacing: 20
 
                             Text {
-                                text: "Motor de Inferencia:"
+                                text: i18n.t.settingsEngineLabel
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: 13
@@ -236,7 +236,7 @@ Item {
                             }
 
                             Text {
-                                text: "Ventana de Contexto:"
+                                text: i18n.t.settingsContextLabel
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: 13
@@ -259,7 +259,7 @@ Item {
                                 }
 
                                 Repeater {
-                                    model: [4096, 8192, 16384, 32768]
+                                    model: [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576]
                                     delegate: Rectangle {
                                         width: 56; height: 28; radius: 6
                                         color: backend.maxContext === modelData ? theme.accentColor : theme.bgBase
@@ -267,7 +267,7 @@ Item {
                                         border.width: 1
                                         Text {
                                             anchors.centerIn: parent
-                                            text: (modelData / 1024) + "K"
+                                            text: (modelData >= 1048576 ? "1M" : (modelData / 1024) + "K")
                                             color: backend.maxContext === modelData ? "#11111b" : theme.textSecondary
                                             font.family: theme.monoFontFamily
                                             font.pixelSize: 11
@@ -283,7 +283,7 @@ Item {
                             }
 
                             Text {
-                                text: "Ruta del Binario / API:"
+                                text: i18n.t.settingsBinaryLabel
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: 13
@@ -340,7 +340,7 @@ Item {
                             Layout.fillWidth: true
                             Icon { iconName: "database"; iconColor: theme.accentColor; iconSize: 15 }
                             Text {
-                                text: "Modelos Locales GGUF (" + backend.localModels.length + ")"
+                                text: i18n.t.settingsLocalModels + " (" + backend.localModels.length + ")"
                                 color: theme.accentColor
                                 font.family: theme.fontFamily
                                 font.pixelSize: 15
@@ -364,7 +364,7 @@ Item {
                                         spacing: 6
                                         Icon { iconName: "plus"; iconColor: "#11111b"; iconSize: 13; anchors.verticalCenter: parent.verticalCenter }
                                         Text {
-                                            text: "Añadir Modelo"
+                                            text: i18n.t.settingsAddModel
                                             color: "#11111b"
                                             font.family: theme.fontFamily
                                             font.pixelSize: 12
@@ -376,6 +376,61 @@ Item {
                             }
                         }
 
+                        // --- RUTA DE INSTALACIÓN DE MODELOS DE LA APP ---
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: i18n.t.settingsModelsDirLabel
+                                color: theme.textSecondary
+                                font.family: theme.fontFamily
+                                font.pixelSize: 12
+                            }
+                            Text {
+                                text: engineVM.modelsDir
+                                color: theme.textPrimary
+                                font.family: theme.monoFontFamily
+                                font.pixelSize: 11
+                                elide: Text.ElideMiddle
+                                Layout.fillWidth: true
+                            }
+                            Button {
+                                text: i18n.t.settingsChangeDir
+                                implicitHeight: 28
+                                onClicked: {
+                                    engineVM.browseModelsDir()
+                                    hubVM.refreshInstalled()
+                                }
+                                background: Rectangle {
+                                    radius: 6
+                                    color: parent.hovered ? theme.bgSurface : theme.bgBase
+                                    border.color: theme.borderColor
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    text: parent.text
+                                    color: theme.textPrimary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: 11
+                                    leftPadding: 10
+                                    rightPadding: 10
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+                        }
+
+                        // --- SECCIÓN 1: MODELOS INSTALADOS DESDE LA APLICACIÓN ---
+                        Text {
+                            text: i18n.t.settingsAppModels
+                            color: theme.textSecondary
+                            font.family: theme.monoFontFamily
+                            font.pixelSize: 11
+                            font.bold: true
+                            Layout.topMargin: 4
+                        }
+
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 8
@@ -384,9 +439,11 @@ Item {
                                 model: backend.localModels
 
                                 delegate: Rectangle {
+                                    readonly property bool isAppModel: modelData.source === "app"
                                     readonly property bool isSelected: backend.currentModel.startsWith(modelData.alias + " (")
+                                    visible: isAppModel
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 62
+                                    Layout.preferredHeight: isAppModel ? 62 : 0
                                     color: theme.bgBase
                                     radius: 8
                                     border.color: isSelected ? "#a6e3a1" : theme.borderColor
@@ -396,7 +453,152 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: 14
                                         anchors.rightMargin: 12
-                                        spacing: 12
+                                        spacing: 10
+
+                                        Rectangle {
+                                            width: 34; height: 34; radius: 8
+                                            color: isSelected ? "#1e3a2f" : theme.bgSidebar
+                                            border.color: isSelected ? "#a6e3a1" : theme.accentColor
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                iconName: "download"
+                                                iconColor: isSelected ? "#a6e3a1" : theme.accentColor
+                                                iconSize: 15
+                                            }
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Text {
+                                                text: modelData.alias
+                                                color: theme.textPrimary
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: 14
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+                                            Text {
+                                                text: modelData.path
+                                                color: theme.textSecondary
+                                                font.family: theme.monoFontFamily
+                                                font.pixelSize: 11
+                                                elide: Text.ElideMiddle
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+
+                                        Button {
+                                            text: i18n.t.settingsRenameAlias
+                                            Layout.preferredHeight: 32
+                                            onClicked: {
+                                                renameModelDialog.targetPath = modelData.path
+                                                renameAliasInput.text = modelData.alias
+                                                renameModelDialog.open()
+                                            }
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: parent.hovered ? theme.bgSurface : theme.bgSidebar
+                                                border.color: theme.borderColor
+                                                border.width: 1
+                                            }
+                                            contentItem: Text {
+                                                text: parent.text
+                                                color: theme.textPrimary
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: 11
+                                                leftPadding: 10
+                                                rightPadding: 10
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+                                        }
+
+                                        Button {
+                                            padding: 0
+                                            text: isSelected ? i18n.t.settingsSelected : i18n.t.settingsSelect
+                                            enabled: !isSelected
+                                            Layout.preferredWidth: 100
+                                            Layout.preferredHeight: 32
+                                            onClicked: backend.loadModel(modelData.alias, modelData.path)
+                                            contentItem: Text {
+                                                text: parent.text
+                                                color: isSelected ? "#a6e3a1" : "#11111b"
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+                                            background: Rectangle {
+                                                color: isSelected ? "#1e3a2f" : "#a6e3a1"
+                                                border.color: isSelected ? "#a6e3a1" : "transparent"
+                                                radius: 6
+                                            }
+                                        }
+
+                                        Button {
+                                            text: i18n.t.hubUninstall
+                                            Layout.preferredHeight: 32
+                                            onClicked: {
+                                                engineVM.uninstallAppModel(modelData.path)
+                                                hubVM.refreshInstalled()
+                                            }
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: parent.hovered ? "#eba0ac" : "#f38ba8"
+                                            }
+                                            contentItem: Text {
+                                                text: parent.text
+                                                color: "#11111b"
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                                leftPadding: 10
+                                                rightPadding: 10
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // --- SECCIÓN 2: MODELOS EXTERNOS ---
+                        Text {
+                            text: i18n.t.settingsExternalModels
+                            color: theme.textSecondary
+                            font.family: theme.monoFontFamily
+                            font.pixelSize: 11
+                            font.bold: true
+                            Layout.topMargin: 8
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Repeater {
+                                model: backend.localModels
+
+                                delegate: Rectangle {
+                                    readonly property bool isExternal: modelData.source !== "app"
+                                    readonly property bool isSelected: backend.currentModel.startsWith(modelData.alias + " (")
+                                    visible: isExternal
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: isExternal ? 62 : 0
+                                    color: theme.bgBase
+                                    radius: 8
+                                    border.color: isSelected ? "#a6e3a1" : theme.borderColor
+                                    border.width: isSelected ? 1.5 : 1
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 14
+                                        anchors.rightMargin: 12
+                                        spacing: 10
 
                                         Rectangle {
                                             width: 34; height: 34; radius: 8
@@ -419,6 +621,8 @@ Item {
                                                 font.family: theme.fontFamily
                                                 font.pixelSize: 14
                                                 font.bold: true
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
                                             }
                                             Text {
                                                 text: modelData.path
@@ -431,10 +635,36 @@ Item {
                                         }
 
                                         Button {
+                                            text: i18n.t.settingsRenameAlias
+                                            Layout.preferredHeight: 32
+                                            onClicked: {
+                                                renameModelDialog.targetPath = modelData.path
+                                                renameAliasInput.text = modelData.alias
+                                                renameModelDialog.open()
+                                            }
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: parent.hovered ? theme.bgSurface : theme.bgSidebar
+                                                border.color: theme.borderColor
+                                                border.width: 1
+                                            }
+                                            contentItem: Text {
+                                                text: parent.text
+                                                color: theme.textPrimary
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: 11
+                                                leftPadding: 10
+                                                rightPadding: 10
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+                                        }
+
+                                        Button {
                                             padding: 0
-                                            text: isSelected ? "Seleccionado" : "Seleccionar"
+                                            text: isSelected ? i18n.t.settingsSelected : i18n.t.settingsSelect
                                             enabled: !isSelected
-                                            Layout.preferredWidth: 105
+                                            Layout.preferredWidth: 100
                                             Layout.preferredHeight: 32
                                             onClicked: backend.loadModel(modelData.alias, modelData.path)
                                             contentItem: Text {
@@ -484,7 +714,7 @@ Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 Layout.topMargin: 12
                                 Layout.bottomMargin: 12
-                                text: "No hay modelos registrados. Añade un archivo .gguf para comenzar."
+                                text: i18n.t.settingsNoModels
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: 13
@@ -540,7 +770,7 @@ Item {
                                 }
 
                                 Text {
-                                    text: "CONSOLA DEL SERVIDOR EN TIEMPO REAL (STDOUT / STDERR)"
+                                    text: i18n.t.settingsConsoleTitle
                                     color: theme.textSecondary
                                     font.family: theme.monoFontFamily
                                     font.pixelSize: 11
@@ -571,7 +801,7 @@ Item {
                                         }
 
                                         Text {
-                                            text: consoleCard.logsCopied ? "Copiado" : "Copiar consola"
+                                            text: consoleCard.logsCopied ? i18n.t.settingsCopied : i18n.t.settingsCopyConsole
                                             color: consoleCard.logsCopied ? "#a6e3a1" : theme.textPrimary
                                             font.family: theme.fontFamily
                                             font.pixelSize: 11
@@ -616,7 +846,7 @@ Item {
                                 id: logArea
                                 text: backend.engineManager.serverLog !== ""
                                       ? backend.engineManager.serverLog
-                                      : "[Sistema] Esperando inicio del motor llama-server..."
+                                      : i18n.t.settingsConsoleWaiting
                                 color: theme.textSecondary
                                 font.family: theme.monoFontFamily
                                 font.pixelSize: 12
@@ -638,11 +868,13 @@ Item {
     // --- MODAL PARA AÑADIR MODELO Y ALIAS ---
     Dialog {
         id: addModelDialog
+        property string validationError: ""
         modal: true
         anchors.centerIn: parent
         width: 480
         implicitHeight: dialogHeader.implicitHeight + dialogContent.implicitHeight + topPadding + bottomPadding
         padding: 20
+        onOpened: validationError = ""
 
         background: Rectangle {
             color: theme.bgBase
@@ -662,7 +894,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.leftMargin: 20
-                text: "Registrar Modelo GGUF"
+                text: i18n.t.settingsRegisterTitle
                 color: theme.textPrimary
                 font.family: theme.fontFamily
                 font.pixelSize: 15
@@ -674,7 +906,7 @@ Item {
             id: dialogContent
             spacing: 14
 
-            Text { text: "Ruta del archivo (.gguf):"; color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: 13 }
+            Text { text: i18n.t.settingsFilePathLabel; color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: 13 }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -684,7 +916,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
                     leftPadding: 12
-                    placeholderText: "Ruta al archivo .gguf"
+                    placeholderText: i18n.t.settingsFilePathPlaceholder
                     placeholderTextColor: "#6c7086"
                     color: theme.textPrimary
                     font.family: theme.monoFontFamily
@@ -692,15 +924,16 @@ Item {
                     verticalAlignment: TextInput.AlignVCenter
                     background: Rectangle { color: theme.bgSidebar; border.color: theme.borderColor; radius: 6 }
                     onTextChanged: {
+                        addModelDialog.validationError = ""
                         if (aliasInput.text === "" && text.endsWith(".gguf")) {
-                            var parts = text.replace(/\\/g, "/").split("/")
+                            var parts = text.split(String.fromCharCode(92)).join("/").split("/")
                             aliasInput.text = parts[parts.length - 1]
                         }
                     }
                 }
                 Button {
                     padding: 0
-                    text: "Explorar"
+                    text: i18n.t.settingsBrowse
                     Layout.preferredWidth: 85
                     Layout.preferredHeight: 36
                     onClicked: fileDialog.open()
@@ -709,20 +942,31 @@ Item {
                 }
             }
 
-            Text { text: "Alias (Nombre visible):"; color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: 13 }
+            Text { text: i18n.t.settingsAliasLabel; color: theme.textPrimary; font.family: theme.fontFamily; font.pixelSize: 13 }
 
             TextField {
                 id: aliasInput
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36
                 leftPadding: 12
-                placeholderText: "Ej. Qwen3-8B-Q4_K_M"
+                placeholderText: i18n.t.settingsAliasPlaceholder
                 placeholderTextColor: "#6c7086"
                 color: theme.textPrimary
                 font.family: theme.fontFamily
                 font.pixelSize: 13
                 verticalAlignment: TextInput.AlignVCenter
                 background: Rectangle { color: theme.bgSidebar; border.color: theme.borderColor; radius: 6 }
+                onTextChanged: addModelDialog.validationError = ""
+            }
+
+            Text {
+                visible: addModelDialog.validationError.length > 0
+                text: addModelDialog.validationError
+                color: "#f38ba8"
+                font.family: theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
 
             RowLayout {
@@ -734,7 +978,7 @@ Item {
 
                 Button {
                     padding: 0
-                    text: "Cancelar"
+                    text: i18n.t.settingsCancel
                     Layout.preferredWidth: 105
                     Layout.preferredHeight: 36
                     onClicked: addModelDialog.close()
@@ -743,15 +987,117 @@ Item {
                 }
                 Button {
                     padding: 0
-                    text: "Guardar Modelo"
+                    text: i18n.t.settingsSaveModel
                     Layout.preferredWidth: 130
                     Layout.preferredHeight: 36
-                    enabled: pathInput.text.trim() !== "" && aliasInput.text.trim() !== ""
                     onClicked: {
-                        backend.addModel(pathInput.text.trim(), aliasInput.text.trim())
+                        var p = pathInput.text.trim()
+                        var a = aliasInput.text.trim()
+                        if (p.length === 0 && a.length === 0) {
+                            addModelDialog.validationError = i18n.t.settingsErrEmptyFields
+                            return
+                        }
+                        if (p.length === 0) {
+                            addModelDialog.validationError = i18n.t.settingsErrMissingPath
+                            return
+                        }
+                        if (!engineVM.isValidGgufPath(p)) {
+                            addModelDialog.validationError = i18n.t.settingsInvalidGguf
+                            return
+                        }
+                        if (a.length === 0) {
+                            addModelDialog.validationError = i18n.t.settingsErrMissingAlias
+                            return
+                        }
+                        backend.addModel(p, a)
                         pathInput.text = ""
                         aliasInput.text = ""
+                        addModelDialog.validationError = ""
                         addModelDialog.close()
+                    }
+                    background: Rectangle { color: "#a6e3a1"; radius: 6 }
+                    contentItem: Text { text: parent.text; color: "#11111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
+            }
+        }
+    }
+
+    // --- MODAL PARA RENOMBRAR ALIAS ---
+    Dialog {
+        id: renameModelDialog
+        property string targetPath: ""
+        modal: true
+        anchors.centerIn: parent
+        width: 440
+        implicitHeight: renameHeader.implicitHeight + renameContent.implicitHeight + topPadding + bottomPadding
+        padding: 20
+
+        background: Rectangle {
+            color: theme.bgBase
+            radius: 10
+            border.color: theme.borderColor
+            border.width: 1
+        }
+
+        header: Rectangle {
+            id: renameHeader
+            color: theme.bgSidebar
+            implicitHeight: 44
+            radius: 10
+            Rectangle { width: parent.width; height: 10; color: theme.bgSidebar; anchors.bottom: parent.bottom }
+            Rectangle { width: parent.width; height: 1; color: theme.borderColor; anchors.bottom: parent.bottom }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                text: i18n.t.settingsRenameTitle
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: 15
+                font.bold: true
+            }
+        }
+
+        contentItem: ColumnLayout {
+            id: renameContent
+            spacing: 14
+
+            TextField {
+                id: renameAliasInput
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+                leftPadding: 12
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: 13
+                verticalAlignment: TextInput.AlignVCenter
+                background: Rectangle { color: theme.bgSidebar; border.color: theme.borderColor; radius: 6 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Item { Layout.fillWidth: true }
+
+                Button {
+                    padding: 0
+                    text: i18n.t.settingsCancel
+                    Layout.preferredWidth: 100
+                    Layout.preferredHeight: 34
+                    onClicked: renameModelDialog.close()
+                    background: Rectangle { color: theme.bgSurface; radius: 6 }
+                    contentItem: Text { text: parent.text; color: theme.textPrimary; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
+
+                Button {
+                    padding: 0
+                    text: i18n.t.settingsSave
+                    enabled: renameAliasInput.text.trim().length > 0
+                    Layout.preferredWidth: 100
+                    Layout.preferredHeight: 34
+                    onClicked: {
+                        engineVM.renameModel(renameModelDialog.targetPath, renameAliasInput.text.trim())
+                        renameModelDialog.close()
                     }
                     background: Rectangle { color: parent.enabled ? "#a6e3a1" : theme.bgSurface; radius: 6 }
                     contentItem: Text { text: parent.text; color: "#11111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -762,8 +1108,8 @@ Item {
 
     FileDialog {
         id: fileDialog
-        title: "Selecciona un modelo GGUF"
-        nameFilters: ["Modelos GGUF (*.gguf)", "Todos los archivos (*)"]
+        title: i18n.t.settingsRegisterTitle
+        nameFilters: ["GGUF (*.gguf)", "* (*)"]
         onAccepted: {
             var p = selectedFile.toString().replace("file:///", "/").replace("file://", "")
             if (p.length >= 3 && p[0] === "/" && p[2] === ":") {
@@ -775,7 +1121,7 @@ Item {
 
     FileDialog {
         id: binaryDialog
-        title: "Selecciona el binario de llama-server"
+        title: i18n.t.settingsBinaryLabel
         onAccepted: backend.enginePath = selectedFile.toString()
     }
 }

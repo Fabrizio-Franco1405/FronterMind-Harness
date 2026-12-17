@@ -100,7 +100,7 @@ public:
     int usedTokens() const                  { return m_chat->usedTokens(); }
     QString attachedFileName() const        { return m_chat->attachedFileName(); }
     QString workspacePath() const           { return m_chat->workspacePath(); }
-    void setWorkspacePath(const QString &p) { m_chat->setWorkspacePath(p); }
+    Q_INVOKABLE void setWorkspacePath(const QString &p) { m_chat->setWorkspacePath(p); }
 
     QVariantList activeTools() const        { return m_mcp->activeTools(); }
     QVariantList mcpServers() const         { return m_mcp->mcpServers(); }

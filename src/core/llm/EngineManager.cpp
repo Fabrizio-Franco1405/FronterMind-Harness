@@ -1,3 +1,5 @@
+#include <QLocale>
+#include <QSettings>
 #include "EngineManager.h"
 #include <QCoreApplication>
 #include <QDebug>
@@ -7,6 +9,17 @@
 #include <signal.h>
 #include <unistd.h>
 #endif
+
+
+static bool fmUseEnglishLogs() {
+    QSettings s(QStringLiteral("FronterMind"), QStringLiteral("Harness"));
+    const QString lang = s.value(QStringLiteral("ui/language"), QStringLiteral("system")).toString();
+    if (lang == QStringLiteral("en")) return true;
+    if (lang == QStringLiteral("es")) return false;
+    const QStringList ui = QLocale::system().uiLanguages();
+    if (!ui.isEmpty() && ui.first().startsWith(QStringLiteral("es"), Qt::CaseInsensitive)) return false;
+    return QLocale::system().language() != QLocale::Spanish;
+}
 
 EngineManager::EngineManager(QObject *parent) : QObject(parent) {
     m_killTimer = new QTimer(this);
@@ -37,6 +50,19 @@ EngineManager::~EngineManager() {
 }
 
 void EngineManager::startServer(const QString &binaryPath, const QString &modelPath, int gpuLayers, int contextSize) {
+    QStringList args;
+    args << "-m" << modelPath
+         << "-ngl" << QString::number(gpuLayers > 0 ? gpuLayers : 99)
+         << "-c" << QString::number(contextSize)
+         << "-np" << "1"
+         << "--jinja"
+         << "--host" << "127.0.0.1"
+         << "--port" << "8080";
+
+    startServerCustom(binaryPath, args);
+}
+
+void EngineManager::startServerCustom(const QString &binaryPath, const QStringList &args) {
     if (isRunning()) {
         appendLog("[Sistema] El motor ya está en ejecución.");
         return;
@@ -55,25 +81,12 @@ void EngineManager::startServer(const QString &binaryPath, const QString &modelP
     });
     #endif
 
-    // ============================================================================
-    // SECCIÓN: ARGUMENTOS DE ALTO RENDIMIENTO PARA LLAMA-SERVER (LATENCIA CERO)
-    // ============================================================================
-    QStringList args;
-    args << "-m" << modelPath
-         << "-ngl" << "99"
-         << "-c" << QString::number(contextSize)
-         << "-np" << "1"            // 1 único slot dedicado al 100% para el usuario
-         << "--jinja"               // Activa plantillas nativas de Tool Calling (Qwen3 / Llama3)
-         << "--host" << "127.0.0.1"
-         << "--port" << "8080";
-
     appendLog("[Sistema] Iniciando: " + binaryPath + " " + args.join(" "));
-
     m_process->start(binaryPath, args);
 
     if (!m_process->waitForStarted(5000)) {
         appendLog("[Error] No se pudo iniciar el proceso. Verifica la ruta del binario.");
-        emit serverError("No se pudo iniciar llama-server.");
+        emit serverError("No se pudo iniciar " + binaryPath);
         delete m_process;
         m_process = nullptr;
         return;
@@ -87,7 +100,7 @@ void EngineManager::stopServer() {
         return;
     }
 
-    appendLog("[Sistema] Deteniendo servidor (SIGTERM)...");
+    appendLog((fmUseEnglishLogs() ? QStringLiteral("[System] Stopping server (SIGTERM)...") : QStringLiteral("[Sistema] Deteniendo servidor (SIGTERM)...")));
     m_process->terminate(); // Envía SIGTERM
     m_killTimer->start();   // Inicia el temporizador de seguridad (SIGKILL)
 }

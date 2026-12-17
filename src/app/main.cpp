@@ -1,8 +1,3 @@
-// ============================================================================
-// ARCHIVO: src/app/main.cpp
-// RESPONSABILIDAD: Punto de entrada, ensamblaje MVVM (Dependency Injection)
-// e inicialización de la ventana principal.
-// ============================================================================
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -11,10 +6,11 @@
 #include <QWindow>
 #include <oclero/qlementine/icons/QlementineIcons.hpp>
 
-// --- SECCIÓN 1: NÚCLEO Y VIEWMODELS DE PRESENTACIÓN ---
 #include "agent/AgentEngine.h"
 #include "viewmodels/EngineViewModel.h"
 #include "viewmodels/ChatViewModel.h"
+#include "viewmodels/HubViewModel.h"
+#include "viewmodels/I18nManager.h"
 #include "viewmodels/McpViewModel.h"
 #include "viewmodels/TelemetryViewModel.h"
 #include "viewmodels/ThemeManager.h"
@@ -32,18 +28,18 @@
 
 int main(int argc, char *argv[])
 {
-    // --- SECCIÓN 2: ESTILO VISUAL UNIFICADO Y APLICACIÓN NATIVA ---
     QQuickStyle::setStyle("Basic");
     oclero::qlementine::icons::initializeIconTheme();
 
     QApplication app(argc, argv);
     app.setWindowIcon(QIcon(":/assets/logo.png"));
 
-    // --- SECCIÓN 3: INSTANCIACIÓN DEL CORE Y VIEWMODELS (PATRÓN MVVM) ---
     AgentEngine agentEngine;
 
     EngineViewModel    engineVM(&agentEngine);
     ChatViewModel      chatVM(&agentEngine, &engineVM);
+    HubViewModel       hubVM;
+    I18nManager        i18nManager;
     McpViewModel       mcpVM(&agentEngine);
     TelemetryViewModel telemetryVM;
     ThemeManager       themeManager;
@@ -52,8 +48,11 @@ int main(int argc, char *argv[])
 
     QObject::connect(&mcpVM, &McpViewModel::mcpError,
                      &chatVM, &ChatViewModel::appendSystemMessage);
+    QObject::connect(&hubVM, &HubViewModel::modelInstalled,
+                     &engineVM, [&engineVM](const QString &, const QString &filename, const QString &localPath) {
+                         engineVM.syncAppModels();
+                     });
 
-    // --- SECCIÓN 4: REGISTRO EN EL CONTEXTO QML ---
     QQmlApplicationEngine engine;
     engine.addImageProvider("icon", new IconImageProvider());
 
@@ -61,15 +60,15 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("backend",     &backendFacade);
     ctx->setContextProperty("engineVM",    &engineVM);
     ctx->setContextProperty("chatVM",      &chatVM);
+    ctx->setContextProperty("hubVM",       &hubVM);
+    ctx->setContextProperty("i18n",        &i18nManager);
     ctx->setContextProperty("mcpVM",       &mcpVM);
     ctx->setContextProperty("telemetryVM", &telemetryVM);
     ctx->setContextProperty("theme",       &themeManager);
     ctx->setContextProperty("updateVM",    &updateVM);
 
-    // Comprobación silenciosa de actualizaciones en GitHub al iniciar
     updateVM.checkForUpdates();
 
-    // --- SECCIÓN 5: CARGA DE LA INTERFAZ PRINCIPAL ---
     engine.addImportPath(":/qt/qml/");
     engine.loadFromModule("FronterMind.UI", "Main");
 
