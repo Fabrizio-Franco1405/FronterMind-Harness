@@ -32,4 +32,5 @@ release:
 
 [windows]
 clean:
-    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build, build-tui, build-server, build-win, build-all-release, release, releases, web/dist, web/node_modules/.vite\n'
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build, build-tui, build-server, build-win, build-all-release, release, releases, web/dist, web/node_modules/.vite
+

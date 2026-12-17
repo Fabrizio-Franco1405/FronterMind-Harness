@@ -63,7 +63,8 @@ target_link_libraries(FrontUI
 )
 
 add_custom_target(check_i18n ALL
-    COMMAND python3 "${CMAKE_SOURCE_DIR}/scripts/check_i18n.py"
+    COMMAND ${CMAKE_COMMAND} -P "${CMAKE_SOURCE_DIR}/scripts/check_i18n.cmake"
     COMMENT "Verificando integridad estricta de traducciones i18n (ES/EN)..."
 )
 add_dependencies(FrontUI check_i18n)
+

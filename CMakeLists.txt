@@ -12,6 +12,7 @@ option(FM_BUILD_TUI     "Compilar interfaz de terminal (FTXUI)" OFF)
 option(FM_BUILD_SERVER  "Compilar servidor web local (localhost)" OFF)
 
 # 1. Cargar librerías externas ANTES de activar CMAKE_CXX_MODULE_STD
+set(FETCHCONTENT_BASE_DIR "${CMAKE_SOURCE_DIR}/.deps-cache" CACHE PATH "" FORCE)
 include(FetchContent)
 
 if(FM_BUILD_DESKTOP)
@@ -149,3 +150,4 @@ if(UNIX AND NOT APPLE)
 endif()
 
 include(CPack)
+
