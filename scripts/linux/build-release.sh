@@ -2,7 +2,7 @@
 set -e
 
 VERSION="v0.3.0"
-OUT_DIR="releases/Linux"
+OUT_DIR="releases"
 mkdir -p "$OUT_DIR"
 
 echo "==> [1/4] Configurando y compilando Release para Linux..."

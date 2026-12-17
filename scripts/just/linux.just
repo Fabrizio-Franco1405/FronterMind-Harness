@@ -36,4 +36,4 @@ release:
 
 [linux]
 clean:
-    rm -rf build build-tui build-server build-win build-all-release release releases web/dist web/node_modules/.vite
+    rm -rf build build-tui build-server build-win build-all-release release releases web/dist web/node_modules/.vite build-release/
